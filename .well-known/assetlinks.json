@@ -1,11 +1,13 @@
 [
   {
-    "relation": ["delegate_permission/common.handle_all_urls"],
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
     "target": {
       "namespace": "android_app",
       "package_name": "uz.kaleet.app",
       "sha256_cert_fingerprints": [
-        "28:4A:30:55:07:00:9B:A0:C1:B4:4A:B3:CB:C9:7F:15:32:B5:1B:D6:B8:13:C8:4E:DD:C5:92:54:62:73:BE:CA"
+        "6D:83:ED:0E:EA:8B:CF:CE:21:4A:09:C6:17:8F:41:AE:10:21:AB:40:70:58:90:E3:57:CA:62:01:52:92:15:88"
       ]
     }
   }
