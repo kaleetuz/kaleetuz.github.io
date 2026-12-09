@@ -655,7 +655,7 @@
       RM = rows || []; rmDraw();
     }).catch(function (e) {
       if (/admin_roadmap/.test(errText(e) + (e.message || "")) || e.code === "PGRST202") {
-        $("#rmb").innerHTML = '<div class="card"><div class="note" role="note">' + ic("alert", 18) + "<span>Roadmap uchun <b>app_update_18.sql</b> hali ishga tushirilmagan (Supabase → SQL Editor).</span></div></div>";
+        $("#rmb").innerHTML = '<div class="card"><div class="note" role="note">' + ic("alert", 18) + "<span>Roadmap hali bazaga yozilmagan. Bir necha daqiqadan keyin sahifani yangilang.</span></div></div>";
         return;
       }
       showErr(e);
