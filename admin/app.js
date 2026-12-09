@@ -120,7 +120,8 @@
     trash: '<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/>',
     check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
     map: '<path d="M9 4 3 6.5V20l6-2.5 6 2.5 6-2.5V4l-6 2.5L9 4Z"/><path d="M9 4v13.5M15 6.5V20"/>',
-    edit: '<path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/>'
+    edit: '<path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/>',
+    ads: '<path d="M4 10v4a1 1 0 0 0 1 1h2l6 4V5L7 9H5a1 1 0 0 0-1 1Z"/><path d="M16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11"/>'
   };
   function ic(n, s) { return '<svg width="' + (s || 20) + '" height="' + (s || 20) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + I[n] + "</svg>" }
 
@@ -290,7 +291,7 @@
       a("stats", "#/", "stats", "Statistika") + a("users", "#/users", "users", "Foydalanuvchilar") +
       a("listings", "#/listings", "home", "E'lonlar", (NAVC.pending || 0) + (NAVC.review || 0)) + a("reports", "#/reports", "flag", "Shikoyatlar", NAVC.reports) +
       a("revenue", "#/revenue", "money", "Daromad") +
-      (dev ? a("roadmap", "#/roadmap", "map", "Roadmap") + a("admins", "#/admins", "shield", "Adminlar") : "") + "</nav>" +
+      (dev ? a("ads", "#/ads", "ads", "Reklama") + a("roadmap", "#/roadmap", "map", "Roadmap") + a("admins", "#/admins", "shield", "Adminlar") : "") + "</nav>" +
       '<div class="me">' + av("av", "", ME && (ME.name || ME.login)) + '<span class="who"><b>' + esc(ME && (ME.name || ME.login) || "") +
       "</b><small>" + (dev ? "Dasturchi" : "Moderator") + "</small></span>" +
       '<button class="ib ghost" type="button" data-act="logout" aria-label="Chiqish">' + ic("out") + "</button></div>" +
@@ -599,6 +600,308 @@
     }).catch(function (e) { $("#rvb").innerHTML = '<div class="card empty">' + esc(errText(e)) + "<br><small>Supabase'da app_update_5.sql ishga tushirilganini tekshiring.</small></div>" });
   }
 
+  /* ---------- Reklama (Meta Ads) — faqat dasturchi ---------- */
+  /* Sarf va Meta ko'rsatkichlari — supabase/functions/meta-ads; natija (yangi foydalanuvchilar, e'lonlar, tushum)
+     va sozlamalar — supabase/app_update_19.sql. Natija davrdagi HAMMA yangi foydalanuvchi/e'lonni sanaydi
+     (reklamadan va o'zi kelganlar birga) — "1 ta foydalanuvchi narxi" shuning uchun taxminiy. */
+  var ADP = load("kaleet.admin.adper") || "30", ADR = load("kaleet.admin.adrange") || null;
+  var ADSET = null, ADCACHE = {}, ADBUD = null, ADL = null;
+  var ADST = { ACTIVE: ["Faol", "ok"], PAUSED: ["To'xtatilgan", "mut"], CAMPAIGN_PAUSED: ["To'xtatilgan", "mut"], ADSET_PAUSED: ["To'xtatilgan", "mut"],
+    PENDING_REVIEW: ["Ko'rib chiqilmoqda", "warn"], IN_PROCESS: ["Ko'rib chiqilmoqda", "warn"], WITH_ISSUES: ["Muammo bor", "bad"], DISAPPROVED: ["Rad etilgan", "bad"],
+    DELETED: ["O'chirilgan", "mut"], ARCHIVED: ["Arxivda", "mut"] };
+  function ymd(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) }
+  function dmy(s) { return s ? s.slice(8, 10) + "." + s.slice(5, 7) + "." + s.slice(0, 4) : "—" }
+  function dm(s) { return s ? s.slice(8, 10) + "." + s.slice(5, 7) : "" }
+  function addD(s, n) { var d = new Date(s + "T12:00:00"); d.setDate(d.getDate() + n); return ymd(d) }
+  function usd(n) { n = Number(n) || 0; return "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }
+  function usd0(n) { n = Number(n) || 0; return "$" + n.toLocaleString("en-US", { maximumFractionDigits: n < 10 ? 2 : 0 }) }
+  function pcs(n, d) { return (Number(n) || 0).toLocaleString("ru-RU", { maximumFractionDigits: d == null ? 1 : d }).replace(/ /g, " ") }
+  function act(r, types) {
+    var a = r && r.actions || [], s = 0;
+    a.forEach(function (x) { if (types.indexOf(x.action_type) >= 0) s += +x.value || 0 });
+    return s;
+  }
+  function adsFn(body) {
+    return token().then(function (t) {
+      return fetch(CFG.url + "/functions/v1/meta-ads", { method: "POST", headers: { apikey: CFG.key, Authorization: "Bearer " + t, "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+    }).then(function (r) {
+      if (r.status === 404) return { error: "nofn" };
+      return r.json().catch(function () { return { error: "HTTP " + r.status } });
+    }, function (e) { if (e && e.code === "auth_required") throw e; return { error: "network" } });
+  }
+  function adRange() {
+    var t = ymd(new Date());
+    if (ADP === "custom" && ADR && ADR.s && ADR.u) return { s: ADR.s, u: ADR.u };
+    if (ADP === "max") return { s: ADSET && ADSET.since || "", u: t };
+    if (ADP === "today") return { s: t, u: t };
+    return { s: addD(t, -(+ADP - 1)), u: t };
+  }
+  function adRate(d) { return ADSET && +ADSET.rate || d && d.rate && +d.rate.v || 0 }
+  /* summa so'mda (hisob valyutasi USD yoki UZS bo'lishi mumkin) */
+  function toS(v, cur, rt) { v = +v || 0; return cur === "UZS" ? v : rt ? v * rt : 0 }
+  function toU(v, cur, rt) { v = +v || 0; return cur === "UZS" ? (rt ? v / rt : 0) : v }
+
+  function adsPage(force) {
+    if (!ME || ME.role !== "developer") { location.hash = "#/"; return }
+    var seg = [["today", "Bugun"], ["7", "7 kun"], ["30", "30 kun"], ["90", "90 kun"], ["max", "Maksimum"], ["custom", "Boshqa davr"]];
+    root.innerHTML = shell("ads", header("Reklama", "Meta Ads · Kaleet reklama hisobi",
+      '<button class="btn soft" type="button" data-adx="set">' + ic("edit", 18) + "Sozlamalar</button>") +
+      '<div class="seg adseg" role="group" aria-label="Davr">' + seg.map(function (p) {
+        return '<button type="button" data-adp="' + p[0] + '" class="' + (ADP === p[0] ? "on" : "") + '" aria-pressed="' + (ADP === p[0]) + '">' +
+          (p[0] === "custom" && ADP === "custom" && ADR ? dm(ADR.s) + " – " + dm(ADR.u) : p[1]) + "</button>";
+      }).join("") + "</div>" +
+      '<div id="adbud"></div><div id="adb"><div class="loading">Meta\'dan ma\'lumot olinmoqda…</div></div>');
+    var setP = ADSET && !force ? Promise.resolve(ADSET) : rpc("admin_ads_settings").catch(function (e) { ADSET = { _err: e }; return ADSET });
+    setP.then(function (st) {
+      ADSET = st || {};
+      if (route().name !== "ads") return;
+      budLoad(force);
+      if (ADSET._err) { $("#adb").innerHTML = adSetupCard("nosql"); return }
+      var g = adRange(), key = g.s + "|" + g.u, c = ADCACHE[key];
+      if (c && !force && Date.now() - c.ts < 5 * 60e3) { adDraw(c.m, c.db, c.fm, g); return }
+      adsFn(g.s ? { since: g.s, until: g.u } : {}).then(function (m) {
+        if (route().name !== "ads") return;
+        if (!m || !m.ok) { $("#adb").innerHTML = adSetupCard(m && m.error || "xato"); var bb = $("#adbud"); if (bb && m && /not_configured|nofn/.test(m.error || "")) bb.innerHTML = ""; return }
+        var ds = g.s || (m.daily && m.daily[0] && m.daily[0].date_start) || addD(g.u, -89);
+        return Promise.all([rpc("admin_ads_data", { p_since: ds, p_until: g.u }), rpc("admin_free_mode").catch(function () { return null })]).then(function (a) {
+          ADCACHE[key] = { ts: Date.now(), m: m, db: a[0], fm: a[1] };
+          if (route().name === "ads") adDraw(m, a[0], a[1], { s: ds, u: g.u });
+        });
+      }).catch(function (e) { if (route().name === "ads") $("#adb").innerHTML = '<div class="card empty">' + esc(errText(e)) + "</div>" });
+    });
+  }
+
+  function adSetupCard(err) {
+    var steps = '<ol class="adsteps">' +
+      "<li><b>Meta Business Suite</b> → Kaleet reklama hisobi turgan biznes → <b>Sozlamalar → Foydalanuvchilar → Tizim foydalanuvchilari</b> → «Qo'shish» (rol: Admin).</li>" +
+      "<li>Shu tizim foydalanuvchisiga <b>Aktivlarni tayinlash → Reklama hisoblari → Kaleet</b> → «Natijalarni ko'rish» ruxsati.</li>" +
+      "<li><b>Token yaratish</b> → ilova tanlang → ruxsat: <b>ads_read</b> → muddati: «Hech qachon». Tokenni nusxalang.</li>" +
+      "<li>Reklama hisobi ID raqamini oling: Ads Manager → yuqori chapdagi hisob nomi ostidagi raqam.</li>" +
+      "<li>GitHub → <b>kaleetuz/kaleet-app</b> → Settings → Secrets and variables → Actions → yangi sirlar: <b>META_TOKEN</b> (token), <b>META_ACCOUNT</b> (ID) va <b>SUPABASE_ACCESS_TOKEN</b> (Supabase → Account → Access Tokens).</li>" +
+      "<li>Actions → «Kaleet DB migrate» → <b>Run workflow</b>. Bir-ikki daqiqadan keyin shu sahifani yangilang.</li></ol>";
+    var t = { not_configured: ["Meta reklama hisobi hali ulanmagan", "Server tayyor, lekin Meta tokeni yoki reklama hisobi ID'si kiritilmagan."],
+      nofn: ["Reklama funksiyasi hali o'rnatilmagan", "Supabase'da meta-ads funksiyasi yo'q. Quyidagi qadamlardan keyin o'rnatiladi."],
+      nosql: ["Baza hali yangilanmagan", "Supabase'da app_update_19.sql bajarilmagan. GitHub Actions → «Kaleet DB migrate» → Run workflow."],
+      developer_only: ["Faqat dasturchi uchun", "Reklama bo'limini faqat «Dasturchi» roli ko'radi."],
+      network: ["Internet aloqasi yo'q", "Qayta urinib ko'ring."] }[err];
+    if (!t) return '<div class="card"><h2>Meta javob bermadi</h2><p class="mut" style="margin:0;font-size:14px;overflow-wrap:anywhere">' + esc(err) + "</p>" +
+      '<div class="note" role="note">' + ic("alert", 18) + "<span>Token muddati tugagan yoki ruxsati olib tashlangan bo'lishi mumkin. Yangi token yarating va GitHub'dagi META_TOKEN sirini almashtiring, keyin «Kaleet DB migrate»ni qayta ishga tushiring.</span></div></div>";
+    return '<div class="card"><h2>' + t[0] + '</h2><p class="mut" style="margin:0;font-size:14px">' + t[1] + "</p>" + (err === "developer_only" || err === "network" || err === "nosql" ? "" : steps) + "</div>";
+  }
+
+  function adDraw(m, db, fm, g) {
+    var A = m.account || {}, cur = A.currency || "USD", rt = adRate(m), T = m.total || {}, days = db && db.days || [];
+    var sp = +T.spend || 0, spU = toU(sp, cur, rt), spS = toS(sp, cur, rt);
+    var nu = 0, nl = 0, rev = 0, nb = 0; days.forEach(function (x) { nu += x.users; nl += x.listings; rev += +x.revenue || 0; nb += x.buys || 0 });
+    var free = fm === true, test = db && db.test;
+    var clicks = +T.inline_link_clicks || 0, imp = +T.impressions || 0;
+    var installs = act(T, ["mobile_app_install", "app_install", "omni_app_install"]);
+    var per = function (n) { return n && sp ? (spS ? som(Math.round(spS / n)) : "") + ' <span class="mut">· ' + usd(spU / n) + "</span>" : "—" };
+    var h = "";
+    if (m.warn && m.warn.length) h += '<div class="note" role="note" style="margin-bottom:16px">' + ic("alert", 18) + "<span>Ba'zi ma'lumotlarni Meta bermadi: " + esc(m.warn.join(" · ")) + "</span></div>";
+
+    h += '<section class="kpis" aria-label="Asosiy ko\'rsatkichlar">' +
+      kpi("Reklama sarfi", usd(spU), '<span class="s">' + (spS ? "≈ " + som(Math.round(spS)) : "Dollar kursi olinmadi") +
+        (m.budget && m.budget.daily ? " · kunlik byudjet " + usd(toU(m.budget.daily, cur, rt)) + " (" + m.budget.n + " ta faol)" : "") + "</span>") +
+      kpi("Yangi foydalanuvchilar", num(nu), '<span class="s">1 ta foydalanuvchi: ' + per(nu) + "</span>") +
+      kpi("Yangi e'lonlar", num(nl), '<span class="s">1 ta e\'lon: ' + per(nl) + "</span>") +
+      kpi("Pullik xizmatlar tushumi", num(rev) + ' <small style="font-size:15px;font-weight:600">so\'m</small>',
+        free ? '<span class="s">Bepul davr — tariflar o\'chirilgan, tushum kutilmaydi</span>'
+          : '<span class="s ' + (rev - spS >= 0 && rev ? "up" : "") + '">' + (spS ? "ROAS " + Math.round(rev / spS * 100) + "% · " + (rev - spS >= 0 ? "foyda " : "zarar ") + som(Math.abs(Math.round(rev - spS))) : "") +
+            (nb ? " · " + num(nb) + " ta xarid" : "") + (test ? " · sinov to'lovlarisiz" : "") + "</span>") +
+      "</section>";
+
+    /* kunlik grafik: sarf, foydalanuvchilar, e'lonlar — har biri o'z shkalasida */
+    var md = {}; (m.daily || []).forEach(function (x) { md[x.date_start] = toU(+x.spend || 0, cur, rt) });
+    var mx = { s: 0, u: 0, l: 0 }; days.forEach(function (x) { mx.s = Math.max(mx.s, md[x.day] || 0); mx.u = Math.max(mx.u, x.users); mx.l = Math.max(mx.l, x.listings) });
+    var every = innerWidth < 700 ? Math.max(1, Math.ceil(days.length / 6)) : days.length > 45 ? 14 : days.length > 31 ? 7 : days.length > 14 ? 3 : 1;
+    var chart = days.length ? '<div class="chart" role="img" aria-label="Kunlar bo\'yicha sarf va natija">' + days.map(function (x) {
+      var s = md[x.day] || 0, t = dm(x.day) + ": " + usd(s) + " sarf, " + x.users + " ta foydalanuvchi, " + x.listings + " ta e'lon";
+      return '<div class="d" title="' + esc(t) + '"><span style="height:' + (mx.s ? s / mx.s * 100 : 0) + '%;background:var(--acc)"></span><span style="height:' + (mx.u ? x.users / mx.u * 100 : 0) +
+        '%;background:var(--tx)"></span><span style="height:' + (mx.l ? x.listings / mx.l * 100 : 0) + '%;background:var(--ok)"></span></div>';
+    }).join("") + '</div><div class="xl" aria-hidden="true">' + days.map(function (x, i) { return "<span>" + ((days.length - 1 - i) % every === 0 ? esc(x.day.slice(8, 10)) : "") + "</span>" }).join("") + "</div>" : '<div class="empty">Bu davrda ma\'lumot yo\'q</div>';
+
+    /* voronka */
+    var FN = [["Reklamani ko'rdi", imp, "Meta"], ["Havolani bosdi", clicks, "Meta"]];
+    if (installs) FN.push(["Ilovani o'rnatdi", installs, "Meta"]);
+    FN.push(["Ro'yxatdan o'tdi", nu, "Kaleet"], ["E'lon joyladi", nl, "Kaleet"]);
+    if (!free) FN.push(["Xizmat sotib oldi", nb, "Kaleet"]);
+    var f0 = FN[0][1] || 1;
+    var fnl = FN.map(function (x, i) {
+      var p = i ? (FN[i - 1][1] ? pcs(x[1] / FN[i - 1][1] * 100) + "%" : "—") : "";
+      return '<div class="brow"><div class="t"><span style="font-weight:500">' + x[0] + ' <small class="mut">' + x[2] + '</small></span><span class="mut">' + num(x[1]) + (p ? " · " + p : "") +
+        '</span></div><div class="bar"><span style="width:' + Math.max(x[1] ? 1.5 : 0, Math.min(100, x[1] / f0 * 100)) + "%;background:" + (x[2] === "Meta" ? "var(--acc)" : "var(--tx)") + '"></span></div></div>';
+    }).join("");
+
+    h += '<div class="split"><section class="card"><div class="ch"><div><h2>Sarf va natija</h2><span>' + dmy(g.s) + " – " + dmy(g.u) + "</span></div></div>" +
+      '<div class="lg"><span><i style="background:var(--acc)"></i>Reklama sarfi</span><span><i style="background:var(--tx)"></i>Yangi foydalanuvchilar</span><span><i style="background:var(--ok)"></i>Yangi e\'lonlar</span></div>' + chart + "</section>" +
+      '<section class="card"><h2>Voronka</h2>' + fnl + '<span class="mut" style="font-size:12px">«Kaleet» bosqichlari davrdagi barcha yangi foydalanuvchi va e\'lonlarni sanaydi — o\'zi kelganlar ham kiradi.</span></section></div>';
+
+    h += '<section class="minis" aria-label="Meta ko\'rsatkichlari">' +
+      mini("Ko'rsatildi", num(imp)) + mini("Qamrov (odam)", num(+T.reach || 0)) + mini("Chastota", pcs(+T.frequency || 0, 2)) +
+      mini("Havolani bosish", num(clicks)) + mini("CTR (havola)", pcs(+T.inline_link_click_ctr || 0, 2) + "%") +
+      mini("1 bosish (CPC)", usd(toU(+T.cost_per_inline_link_click || 0, cur, rt))) + mini("1000 ko'rsatish (CPM)", usd(toU(+T.cpm || 0, cur, rt))) +
+      (installs ? mini("Ilova o'rnatish", num(installs)) : "") + "</section>";
+
+    /* kampaniyalar va reklamalar */
+    var cs = (m.campaigns || []).slice().sort(function (a, b) { return (+b.spend || 0) - (+a.spend || 0) });
+    var as = (m.ads || []).slice().sort(function (a, b) { return (+b.spend || 0) - (+a.spend || 0) });
+    function st(s) { s = String(s || "").toUpperCase(); var v = ADST[s] || [s ? s.toLowerCase() : "—", "mut"]; return '<span class="b ' + v[1] + '" style="height:22px;font-size:12px">' + esc(v[0]) + "</span>" }
+    function row(x, name, thumb) {
+      var s = toU(+x.spend || 0, cur, rt), c = +x.inline_link_clicks || 0;
+      return '<div class="adrow">' + (thumb != null ? (thumb ? '<img src="' + esc(thumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<span class="adth">' + ic("photo", 18) + "</span>") : "") +
+        '<span class="adn"><b>' + esc(name || "—") + "</b><small>" + st(x.status) + " " + num(+x.impressions || 0) + " ko'rsatish · " + num(c) + " bosish" +
+        (x.inline_link_click_ctr ? " · CTR " + pcs(+x.inline_link_click_ctr, 2) + "%" : "") + (c ? " · 1 bosish " + usd(s / c) : "") + "</small></span><b class=\"nw\">" + usd(s) + "</b></div>";
+    }
+    h += '<div class="grid2"><section class="card"><div class="ch"><h2>Kampaniyalar</h2><span>' + cs.length + " ta</span></div>" +
+      (cs.length ? cs.map(function (c) { return row(c, c.campaign_name, null) }).join("") : '<div class="empty">Bu davrda kampaniya sarfi yo\'q</div>') + "</section>" +
+      '<section class="card"><div class="ch"><h2>Reklamalar</h2><span>' + as.length + " ta</span></div>" +
+      (as.length ? as.map(function (a) { return row(a, a.ad_name, a.thumb || "") }).join("") : '<div class="empty">Bu davrda reklama sarfi yo\'q</div>') + "</section></div>";
+
+    h += '<p class="mut" style="font-size:12px;margin:0">' + esc(A.name || "Reklama hisobi") + " · " + esc(cur) +
+      (rt ? " · 1 $ = " + num(rt) + " so'm (" + (ADSET && ADSET.rate ? "qo'lda kiritilgan" : esc(m.rate && m.rate.src || "")) + ")" : "") +
+      " · Meta ma'lumoti " + dt(m.ts) + " holatiga</p>";
+    $("#adb").innerHTML = h;
+  }
+
+  /* To'lov chegarasi: sarf chegaraga yetganda Meta kartadan yechadi va hisob 0 dan boshlanadi */
+  function budLoad(force) {
+    var el = $("#adbud"); if (!el) return;
+    if (!ADSET || ADSET._err) { el.innerHTML = ""; return }
+    if (!ADSET.threshold || !ADSET.since) {
+      el.innerHTML = '<section class="card adbud"><div class="ch"><div><h2>To\'lov chegarasi</h2><span>Reklama hisobidagi to\'lov chegarasini (порог оплаты) kiriting — kartadan keyingi yechilishgacha qancha qolgani va qachon yechilishi ko\'rinadi.</span></div>' +
+        '<button class="btn pri" type="button" data-adx="set">Chegarani kiritish</button></div></section>';
+      return;
+    }
+    var k = ADSET.since + "|" + ADSET.threshold;
+    if (ADBUD && ADBUD.k === k && !force && Date.now() - ADBUD.ts < 5 * 60e3) { budDraw(); return }
+    el.innerHTML = '<section class="card adbud"><h2>To\'lov chegarasi</h2><span class="mut">Sarf hisoblanmoqda…</span></section>';
+    adsFn({ since: ADSET.since, until: ymd(new Date()) }).then(function (m) {
+      ADBUD = { k: k, ts: Date.now(), m: m }; budDraw();
+    });
+  }
+  function budDraw() {
+    var el = $("#adbud"); if (!el || !ADBUD) return;
+    var m = ADBUD.m;
+    if (!m || !m.ok) { el.innerHTML = ""; return }
+    var cur = m.account && m.account.currency || "USD", rt = adRate(m), A = +ADSET.threshold;
+    var spU = toU(+(m.total || {}).spend || 0, cur, rt), n = Math.floor(spU / A + 1e-9), acc = spU - n * A, left = A - acc, pc = Math.min(100, acc / A * 100);
+    var t = ymd(new Date()), daysN = Math.max(1, Math.round((new Date(t + "T00:00") - new Date(ADSET.since + "T00:00")) / 864e5) + 1);
+    var bd = m.budget && m.budget.daily ? toU(m.budget.daily, cur, rt) : 0, pd = bd || spU / daysN, eta = "";
+    if (pd > 0) {
+      var w = new Date(Date.now() + left / pd * 864e5), tk = ymd(w), hh = pad(w.getHours()) + ":00";
+      eta = tk === t ? "bugun ≈ " + hh + " da" : tk === addD(t, 1) ? "ertaga ≈ " + hh + " da" : "≈ " + dm(tk) + " da";
+    }
+    el.innerHTML = '<section class="card adbud' + (pc >= 80 ? " low" : "") + '"><div class="ch"><div><h2>To\'lov chegarasi · ' + usd0(A) + '</h2><span>' + dmy(ADSET.since) + " dan beri</span></div>" +
+      '<div class="row"><button class="btn soft" type="button" data-adx="bill">Yechilishlar tarixi</button><button class="btn soft" type="button" data-adx="set">O\'zgartirish</button></div></div>' +
+      '<div class="adbv"><b>' + usd(left) + "</b><span>keyingi yechilishgacha" + (rt && cur !== "UZS" ? " · ≈ " + som(Math.round(left * rt)) : "") + "</span></div>" +
+      '<div class="bar" style="height:10px;border-radius:5px"><span style="width:' + pc.toFixed(1) + "%;background:" + (pc >= 80 ? "var(--warn)" : "var(--acc)") + '"></span></div>' +
+      '<div class="adbm"><span>Xarajat <b>' + usd(acc) + "</b> / " + usd0(A) + "</span>" + (eta ? "<span>Kartadan " + usd0(A) + " yechiladi: <b>" + eta + "</b></span>" : "") +
+      (bd ? "<span>Kunlik <b>" + usd(bd) + "</b> (" + m.budget.n + " ta faol kampaniya)</span>" : spU ? "<span>Kuniga ≈ <b>" + usd(spU / daysN) + "</b></span>" : "") +
+      "<span>" + (n ? "<b>" + n + " marta</b> yechildi · " + usd(n * A) : "Hali yechilmadi") + "</span></div></section>";
+  }
+
+  /* Yechilishlar tarixi: Meta tranzaksiyalari; API bermasa — kunlik sarf va chegaradan taxminiy */
+  function billOpen() {
+    var d = document.createElement("div"); d.className = "dlg";
+    d.innerHTML = '<div class="in adbill" role="dialog" aria-modal="true" aria-labelledby="bl-t"><h2 id="bl-t">Yechilishlar tarixi</h2><div id="blb"><p>Meta\'dan olinmoqda…</p></div>' +
+      '<div class="acts"><button class="btn soft" type="button" data-x="0">Yopish</button></div></div>';
+    document.body.appendChild(d);
+    function close() { d.remove(); document.removeEventListener("keydown", key) }
+    function key(e) { if (e.key === "Escape") close() }
+    document.addEventListener("keydown", key);
+    d.addEventListener("click", function (e) { if (e.target === d || e.target.closest('[data-x="0"]')) close() });
+    $('[data-x="0"]', d).focus();
+    adsFn({ action: "billing" }).then(function (r) {
+      var b = $("#blb", d); if (!b) return;
+      if (!r || !r.ok) { b.innerHTML = "<p>" + esc(r && r.error === "not_configured" ? "Meta reklama hisobi ulanmagan." : "Ma'lumot olinmadi: " + (r && r.error || "xato")) + "</p>"; return }
+      var ac = r.account || {}, cur = ac.currency || "USD", rt = adRate(r), fs = ac.funding_source_details && ac.funding_source_details.display_string;
+      var h = "<p>" + esc(ac.name || "Kaleet") + (fs ? " · " + esc(fs) : "") + (ac.amount_spent != null ? " · jami sarf " + usd(toU(+ac.amount_spent / (cur === "UZS" ? 1 : 100), cur, rt)) : "") + "</p>";
+      if (r.tx) {
+        var tx = r.tx.slice().sort(function (a, b) { return tm(b.time) - tm(a.time) });
+        h += tx.length ? '<div class="adtx">' + tx.map(function (x) {
+          var v = typeof x.amount === "object" && x.amount ? (x.amount.amount != null ? +x.amount.amount : (+x.amount.amount_in_hundredths || 0) / 100) : +x.amount || 0;
+          var okS = /complet|paid|success/i.test(x.status || "");
+          return '<div class="li"><span><b>' + dt(new Date(tm(x.time))) + "</b><small class=\"mut\" style=\"display:block;font-size:13px\">" + esc([{ threshold: "Chegaraga yetdi", monthly: "Oylik hisob", manual: "Qo'lda to'lov" }[String(x.billing_reason || "").toLowerCase()] || x.billing_reason, x.payment_option].filter(Boolean).join(" · ") || "Kartadan yechildi") +
+            '</small></span><span style="text-align:right"><b>' + usd(toU(v, cur, rt)) + "</b>" + (x.status ? '<small style="display:block;font-size:12px;color:var(--' + (okS ? "ok" : "warn") + ')">' + esc(okS ? "To'landi" : x.status) + "</small>" : "") + "</span></div>";
+        }).join("") + "</div>" : '<div class="empty">Hali yechilish bo\'lmagan.</div>';
+      } else {
+        /* taxminiy: kunlik sarf yig'indisi chegaradan o'tgan kunlar */
+        h += '<div class="note" role="note">' + ic("alert", 18) + "<span>Meta tranzaksiyalar ro'yxatini bermadi" + (r.warn && r.warn[0] ? " (" + esc(r.warn[0]) + ")" : "") + ". Quyida kunlik sarf va chegara bo'yicha taxminiy hisob.</span></div>";
+        if (ADBUD && ADBUD.m && ADBUD.m.ok && ADSET.threshold) {
+          var A = +ADSET.threshold, sum = 0, n = 0, out = [], mc = ADBUD.m.account && ADBUD.m.account.currency || cur, mr = adRate(ADBUD.m);
+          (ADBUD.m.daily || []).forEach(function (x) { sum += toU(+x.spend || 0, mc, mr); while (sum >= A * (n + 1) - 1e-9) { n++; out.push(x.date_start) } });
+          h += out.length ? '<div class="adtx">' + out.reverse().map(function (s) { return '<div class="li"><span><b>' + dmy(s) + '</b><small class="mut" style="display:block;font-size:13px">Taxminan · chegaraga yetgan kun</small></span><b>' + usd0(A) + "</b></div>" }).join("") + "</div>"
+            : '<div class="empty">' + dmy(ADSET.since) + " dan beri chegaraga hali yetilmagan.</div>";
+        }
+      }
+      b.innerHTML = h;
+    });
+    function tm(t) { if (t == null) return 0; return typeof t === "number" || /^\d+$/.test(String(t)) ? +t * 1000 : new Date(t).getTime() || 0 }
+  }
+
+  /* Sozlamalar: to'lov chegarasi, hisob boshlangan kun, qo'lda kurs */
+  function adSetOpen() {
+    var s = ADSET && !ADSET._err ? ADSET : {};
+    var d = document.createElement("div"); d.className = "dlg";
+    d.innerHTML = '<form class="in" role="dialog" aria-modal="true" aria-labelledby="as-t" novalidate><h2 id="as-t">Reklama sozlamalari</h2>' +
+      '<label class="field">To\'lov chegarasi (USD)<input name="t" type="number" inputmode="decimal" min="1" step="0.01" value="' + esc(s.threshold || "") + '" placeholder="Masalan: 25"></label>' +
+      '<p style="margin-top:-8px">Ads Manager → To\'lovlar → «Порог оплаты». Sarf shu summaga yetganda Meta kartadan yechadi.</p>' +
+      '<label class="field">Hisoblash boshlangan kun<input name="s" type="date" value="' + esc(s.since || ymd(new Date())) + '" max="' + ymd(new Date()) + '"></label>' +
+      '<p style="margin-top:-8px">Chegara hisobi va «Maksimum» davri shu kundan boshlanadi (odatda — Kaleet reklamasi boshlangan yoki chegara oxirgi marta yechilgan kun).</p>' +
+      '<label class="field">Dollar kursi (ixtiyoriy)<input name="r" type="number" inputmode="numeric" min="1000" step="1" value="' + esc(s.rate || "") + '" placeholder="Bo\'sh — bank kursi avtomatik"></label>' +
+      '<div class="err" role="alert" hidden></div>' +
+      '<div class="acts"><button class="btn soft" type="button" data-x="0">Bekor qilish</button><button class="btn pri" type="submit">Saqlash</button></div></form>';
+    document.body.appendChild(d);
+    var f = $("form", d), er = $(".err", f);
+    f.t.focus();
+    function close() { d.remove(); document.removeEventListener("keydown", key) }
+    function key(e) { if (e.key === "Escape") close() }
+    document.addEventListener("keydown", key);
+    d.addEventListener("click", function (e) { if (e.target === d || e.target.closest('[data-x="0"]')) close() });
+    f.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var t = f.t.value.trim().replace(",", "."), sd = f.s.value, r = f.r.value.trim();
+      if (t && !(+t > 0)) { er.hidden = false; er.textContent = "Chegarani to'g'ri kiriting."; f.t.focus(); return }
+      if (r && !(+r >= 1000)) { er.hidden = false; er.textContent = "Kursni so'mda kiriting (masalan 12 800)."; f.r.focus(); return }
+      var b = $('button[type=submit]', f); b.disabled = true;
+      rpc("admin_ads_settings_save", { p: { threshold: t, since: sd, rate: r } }).then(function (v) {
+        ADSET = v || {}; ADBUD = null; ADCACHE = {}; close(); toast("Saqlandi."); adsPage();
+      }).catch(function (e2) { b.disabled = false; er.hidden = false; er.textContent = errText(e2) });
+    });
+  }
+
+  /* Boshqa davr */
+  function adCustomOpen() {
+    var t = ymd(new Date()), r = ADR || { s: addD(t, -29), u: t };
+    var d = document.createElement("div"); d.className = "dlg";
+    d.innerHTML = '<form class="in" role="dialog" aria-modal="true" aria-labelledby="ac-t" novalidate><h2 id="ac-t">Boshqa davr</h2>' +
+      '<div class="row" style="flex-wrap:nowrap"><label class="field" style="flex:1">Dan<input name="s" type="date" value="' + r.s + '" max="' + t + '"></label>' +
+      '<label class="field" style="flex:1">Gacha<input name="u" type="date" value="' + r.u + '" max="' + t + '"></label></div>' +
+      '<div class="acts"><button class="btn soft" type="button" data-x="0">Bekor qilish</button><button class="btn pri" type="submit">Ko\'rsatish</button></div></form>';
+    document.body.appendChild(d);
+    var f = $("form", d);
+    function close() { d.remove(); document.removeEventListener("keydown", key) }
+    function key(e) { if (e.key === "Escape") close() }
+    document.addEventListener("keydown", key);
+    d.addEventListener("click", function (e) { if (e.target === d || e.target.closest('[data-x="0"]')) close() });
+    f.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var s = f.s.value, u = f.u.value; if (!s || !u) return;
+      if (s > u) { var x = s; s = u; u = x }
+      ADR = { s: s, u: u }; ADP = "custom"; save("kaleet.admin.adrange", ADR); save("kaleet.admin.adper", ADP); close(); adsPage();
+    });
+  }
+  document.addEventListener("click", function (e) {
+    var p = e.target.closest("[data-adp]"), x = e.target.closest("[data-adx]");
+    if (p) {
+      if (p.dataset.adp === "custom") { adCustomOpen(); return }
+      if (p.dataset.adp === "max" && !(ADSET && ADSET.since)) toast("«Maksimum» — Meta hisobining butun tarixi. Boshlanish kunini Sozlamalarda belgilashingiz mumkin.");
+      ADP = p.dataset.adp; save("kaleet.admin.adper", ADP); adsPage(); return;
+    }
+    if (x) { if (x.dataset.adx === "set") adSetOpen(); else if (x.dataset.adx === "bill") billOpen() }
+  });
+
   /* ---------- 5. Shikoyatlar ---------- */
   var RQ = { s: "new" };
   function reportsPage() {
@@ -902,6 +1205,7 @@
     if (r.name === "users") p = loadUsers();
     else if (r.name === "listings") p = loadListings();
     else if (r.name === "reports") p = loadReports();
+    else if (r.name === "ads") { adsPage(true); return }
     else if (r.name === "user") { userPage(r.id); return }
     else { render(); return }                       /* statistika, daromad, adminlar — sahifa to'liq qayta chiziladi */
     Promise.resolve(p).then(function () {
@@ -922,6 +1226,7 @@
     if (path === "/admins") return { name: "admins", params: params };
     if (path === "/revenue") return { name: "revenue", params: params };
     if (path === "/roadmap") return { name: "roadmap", params: params };
+    if (path === "/ads") return { name: "ads", params: params };
     return { name: "stats", params: params };
   }
   function render() {
@@ -939,7 +1244,7 @@
     }
     if (r.name === "login") { location.hash = "#/"; return }
     window.scrollTo(0, 0);
-    ({ stats: statsPage, users: usersPage, listings: listingsPage, reports: reportsPage, admins: adminsPage, revenue: revenuePage, roadmap: roadmapPage }[r.name] || function () { userPage(r.id) })();
+    ({ stats: statsPage, users: usersPage, listings: listingsPage, reports: reportsPage, admins: adminsPage, revenue: revenuePage, roadmap: roadmapPage, ads: adsPage }[r.name] || function () { userPage(r.id) })();
   }
   window.addEventListener("hashchange", render);
   render();

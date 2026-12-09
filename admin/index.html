@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://mbtswvehjtmcheocgosf.supabase.co; connect-src https://mbtswvehjtmcheocgosf.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://mbtswvehjtmcheocgosf.supabase.co https://*.fbcdn.net; connect-src https://mbtswvehjtmcheocgosf.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>Kaleet Admin</title>
 <link rel="icon" href="favicon.png">
 <style>
@@ -229,6 +229,26 @@ dl.kv dt:last-of-type,dl.kv dd:last-of-type{border-bottom:0}
  .rm2{grid-template-columns:minmax(0,1fr)}
  .rmi{padding:14px 16px}.rmh{padding:16px 16px 8px}
 }
+
+/* reklama */
+#adb{display:flex;flex-direction:column;gap:16px}#adb>*{min-width:0}
+[hidden]{display:none!important}
+.adseg{max-width:100%;overflow-x:auto;align-self:flex-start}
+.adseg button{white-space:nowrap}
+.adbud .ch{align-items:flex-start}
+.adbud .ch span{display:block;max-width:560px;margin-top:4px}
+.adbud.low{box-shadow:inset 0 0 0 1px var(--warn)}
+.adbv{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}.adbv b{font-size:30px;font-weight:700}.adbv span{font-size:14px;color:var(--tx2)}
+.adbm{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:13px;color:var(--tx2)}.adbm b{color:var(--tx);font-weight:600}
+.adrow{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--ln);min-width:0}
+.adrow:last-child{border-bottom:0}
+.adrow img,.adrow .adth{width:48px;height:48px;border-radius:10px;object-fit:cover;background:var(--page);flex:none;display:flex;align-items:center;justify-content:center;color:var(--tx2)}
+.adn{flex:1;min-width:0}.adn b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.adn small{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;font-size:12px;color:var(--tx2);margin-top:3px}
+.adrow .nw{white-space:nowrap}
+.adsteps{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px;font-size:14px;line-height:1.45}
+.adbill{max-width:520px;max-height:calc(100vh - 32px);overflow:auto}
+.adtx .li:last-child{border-bottom:0}
 </style>
 </head>
 <body>
