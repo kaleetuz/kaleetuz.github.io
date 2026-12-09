@@ -118,7 +118,9 @@
     plus: '<path d="M12 5v14M5 12h14"/>',
     money: '<rect x="3" y="6" width="18" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.5"/><path d="M6.5 9.5v5M17.5 9.5v5"/>',
     trash: '<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/>',
-    check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>'
+    check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+    map: '<path d="M9 4 3 6.5V20l6-2.5 6 2.5 6-2.5V4l-6 2.5L9 4Z"/><path d="M9 4v13.5M15 6.5V20"/>',
+    edit: '<path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/>'
   };
   function ic(n, s) { return '<svg width="' + (s || 20) + '" height="' + (s || 20) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + I[n] + "</svg>" }
 
@@ -288,7 +290,7 @@
       a("stats", "#/", "stats", "Statistika") + a("users", "#/users", "users", "Foydalanuvchilar") +
       a("listings", "#/listings", "home", "E'lonlar", (NAVC.pending || 0) + (NAVC.review || 0)) + a("reports", "#/reports", "flag", "Shikoyatlar", NAVC.reports) +
       a("revenue", "#/revenue", "money", "Daromad") +
-      (dev ? a("admins", "#/admins", "shield", "Adminlar") : "") + "</nav>" +
+      (dev ? a("roadmap", "#/roadmap", "map", "Roadmap") + a("admins", "#/admins", "shield", "Adminlar") : "") + "</nav>" +
       '<div class="me">' + av("av", "", ME && (ME.name || ME.login)) + '<span class="who"><b>' + esc(ME && (ME.name || ME.login) || "") +
       "</b><small>" + (dev ? "Dasturchi" : "Moderator") + "</small></span>" +
       '<button class="ib ghost" type="button" data-act="logout" aria-label="Chiqish">' + ic("out") + "</button></div>" +
@@ -636,6 +638,122 @@
     }).catch(showErr);
   }
 
+  /* ---------- Roadmap (faqat dasturchi) ---------- */
+  var RM = null, RMT = load("kaleet.admin.rmtab") || "plan", RMA = "";
+  var RM_ST = { done: "Bajarildi", doing: "Jarayonda", plan: "Rejada", idea: "G'oya" };
+  var RM_AR = { app: "📱 Ilova", admin: "🛠 Admin", site: "🌐 Sayt", server: "🗄 Server", biz: "💰 Biznes" };
+  var RM_PH = { launch: "Ishga tushirish va do'konlar", p0: "0-bosqich · Tezlik va to'lov", p1: "1-bosqich · Reels va Instagram interfeysi",
+    p2: "2-bosqich · Biznes akkaunt va Mehmonxonalar", p3: "3-bosqich · Kaleet Ads", p4: "4-bosqich · Chat va bron" };
+  var RM_MON = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentyabr", "oktyabr", "noyabr", "dekabr"];
+  function rmDate(d) { if (!d) return ""; var x = d.split("-"); return +x[2] + "-" + RM_MON[+x[1] - 1] }
+  function roadmapPage() {
+    if (!ME || ME.role !== "developer") { location.hash = "#/"; return }
+    root.innerHTML = shell("roadmap", header("Roadmap", "Bajarilgan va rejalashtirilgan ishlar",
+      '<button class="btn pri" type="button" data-act="rmadd">' + ic("plus", 18) + "Qo'shish</button>") + '<div id="rmb"><div class="loading">Yuklanmoqda…</div></div>');
+    rpc("admin_roadmap").then(function (rows) {
+      if (route().name !== "roadmap") return;
+      RM = rows || []; rmDraw();
+    }).catch(function (e) {
+      if (/admin_roadmap/.test(errText(e) + (e.message || "")) || e.code === "PGRST202") {
+        $("#rmb").innerHTML = '<div class="card"><div class="note" role="note">' + ic("alert", 18) + "<span>Roadmap uchun <b>app_update_18.sql</b> hali ishga tushirilmagan (Supabase → SQL Editor).</span></div></div>";
+        return;
+      }
+      showErr(e);
+    });
+  }
+  function rmItem(r) {
+    var meta = '<span class="b mut">' + (RM_AR[r.area] || r.area) + "</span>" +
+      (r.status === "doing" ? '<span class="b acc">Jarayonda</span>' : "") +
+      (r.due && r.status !== "done" ? '<span class="b mut">⏱ ' + esc(r.due) + "</span>" : "") +
+      (r.depends && r.status !== "done" ? '<span class="b mut">↳ ' + esc(r.depends) + "</span>" : "") +
+      (r.need && r.status !== "done" ? '<span class="b warn">Sizdan: ' + esc(r.need) + "</span>" : "") +
+      (r.status === "done" && r.done_on ? '<span class="b ok">' + ic("check", 14) + rmDate(r.done_on) + "</span>" : "");
+    return '<button type="button" class="rmi st-' + r.status + '" data-rm-id="' + r.id + '"><span class="mk" aria-hidden="true">' + (r.status === "done" ? ic("check", 14) : "") + "</span>" +
+      '<span class="tx"><b>' + esc(r.title) + "</b>" + (r.body ? "<small>" + esc(r.body) + "</small>" : "") + '<span class="mt">' + meta + "</span></span>" +
+      '<span class="ed" aria-hidden="true">' + ic("edit", 18) + "</span></button>";
+  }
+  function rmDraw() {
+    var el = $("#rmb"); if (!el || !RM) return;
+    var c = { done: 0, doing: 0, plan: 0, idea: 0 };
+    RM.forEach(function (r) { c[r.status]++ });
+    var open = RM.filter(function (r) { return r.status === "doing" || r.status === "plan" });
+    var next = RM.filter(function (r) { return r.status === "doing" })[0] || open[0];
+    var needs = open.filter(function (r) { return r.need });
+    var tot = c.done + c.doing + c.plan;
+    var top = '<div class="rmtop"><section class="card"><div class="ch"><h2>Umumiy holat</h2><span>' + pct(c.done, tot) + "% bajarildi</span></div>" +
+      '<div class="bar"><span style="width:' + pct(c.done, tot) + '%"></span></div>' +
+      '<div class="rmk"><div><b>' + c.done + "</b><span>Bajarildi</span></div><div><b>" + c.doing + "</b><span>Jarayonda</span></div><div><b>" + c.plan +
+      "</b><span>Rejada</span></div><div><b>" + c.idea + "</b><span>G'oyalar</span></div></div>" +
+      (next ? '<div class="note" role="note">' + ic("right", 18) + "<span>Keyingi qadam: <b>" + esc(next.title) + "</b>" + (next.phase ? " · " + esc(RM_PH[next.phase] || "") : "") + "</span></div>" : "") +
+      "</section>" +
+      '<section class="card"><div class="ch"><h2>Sizdan kutilayotganlar</h2><span>' + needs.length + "</span></div>" +
+      (needs.length ? '<ul class="rmn">' + needs.map(function (r) { return '<li><button type="button" data-rm-id="' + r.id + '"><b>' + esc(r.need) + "</b><small>" + esc(r.title) + "</small></button></li>" }).join("") + "</ul>"
+        : '<div class="empty">Hozircha sizdan hech narsa kutilmayapti.</div>') + "</section></div>";
+    var tabs = '<div class="tabs" role="tablist">' + [["plan", "Reja", c.plan + c.doing], ["done", "Bajarildi", c.done], ["idea", "G'oyalar", c.idea]].map(function (t) {
+      return '<button class="tab' + (RMT === t[0] ? " on" : "") + '" type="button" role="tab" aria-selected="' + (RMT === t[0]) + '" data-rmt="' + t[0] + '">' + t[1] + ' <span class="b mut">' + t[2] + "</span></button>";
+    }).join("") + "</div>";
+    var chips = '<div class="chips">' + [["", "Hammasi"]].concat(Object.keys(RM_AR).map(function (k) { return [k, RM_AR[k]] })).map(function (a) {
+      return '<button class="chip' + (RMA === a[0] ? " on" : "") + '" type="button" data-rma="' + a[0] + '">' + a[1] + "</button>";
+    }).join("") + "</div>";
+    var list = RM.filter(function (r) { return (RMT === "plan" ? (r.status === "plan" || r.status === "doing") : r.status === RMT) && (!RMA || r.area === RMA) });
+    var groups = [], gi = {};
+    function put(k, label, r) { if (!gi[k]) { gi[k] = { label: label, items: [] }; groups.push(gi[k]) } gi[k].items.push(r) }
+    if (RMT === "plan") {
+      ["launch", "p0", "p1", "p2", "p3", "p4", ""].forEach(function (ph) {
+        list.filter(function (r) { return (r.phase || "") === ph }).forEach(function (r) { put(ph || "x", RM_PH[ph] || "Bosqichsiz", r) });
+      });
+    } else if (RMT === "done") {
+      list.slice().sort(function (a, b) { return (b.done_on || "").localeCompare(a.done_on || "") || b.sort - a.sort }).forEach(function (r) {
+        var d = (r.done_on || "").split("-"); put(d[0] + d[1], d[1] ? (RM_MON[+d[1] - 1].replace(/^./, function (x) { return x.toUpperCase() }) + " " + d[0]) : "Sanasiz", r);
+      });
+    } else list.forEach(function (r) { put("i", "", r) });
+    var body = groups.length ? groups.map(function (g) {
+      return '<section class="card flush rmg">' + (g.label ? '<div class="rmh"><h2>' + esc(g.label) + "</h2><span>" + g.items.length + "</span></div>" : "") +
+        g.items.map(rmItem).join("") + "</section>";
+    }).join("") : '<div class="card empty">Bu bo\'limda hozircha hech narsa yo\'q.</div>';
+    el.innerHTML = top + tabs + chips + '<div class="rml">' + body + "</div>";
+  }
+  function rmEdit(r) {
+    r = r || { status: RMT === "idea" ? "idea" : "plan", area: RMA || "app", phase: "" };
+    var d = document.createElement("div"); d.className = "dlg";
+    function opts(o, v, empty) { return (empty ? '<option value="">' + empty + "</option>" : "") + Object.keys(o).map(function (k) { return '<option value="' + k + '"' + (k === (v || "") ? " selected" : "") + ">" + esc(o[k]) + "</option>" }).join("") }
+    d.innerHTML = '<form class="in rmf" role="dialog" aria-modal="true" aria-labelledby="rmf-t"><h2 id="rmf-t">' + (r.id ? "Tahrirlash" : "Yangi ish") + "</h2>" +
+      '<label class="field">Nomi<input name="title" maxlength="200" required value="' + esc(r.title || "") + '"></label>' +
+      '<label class="field">Tavsif<textarea name="body" maxlength="2000">' + esc(r.body || "") + "</textarea></label>" +
+      '<div class="rm2"><label class="field">Holat<select name="status">' + opts(RM_ST, r.status) + '</select></label>' +
+      '<label class="field">Yo\'nalish<select name="area">' + opts(RM_AR, r.area) + "</select></label></div>" +
+      '<label class="field">Bosqich<select name="phase">' + opts(RM_PH, r.phase, "Bosqichsiz") + "</select></label>" +
+      '<div class="rm2"><label class="field">Muddat<input name="due" maxlength="60" placeholder="1–2 hafta" value="' + esc(r.due || "") + '"></label>' +
+      '<label class="field">Bog\'liq<input name="depends" maxlength="300" placeholder="Click va Payme" value="' + esc(r.depends || "") + '"></label></div>' +
+      '<label class="field">Sizdan kerak<input name="need" maxlength="300" placeholder="Masalan: SQL ishga tushirish" value="' + esc(r.need || "") + '"></label>' +
+      '<div class="acts">' + (r.id ? '<button class="btn bad" type="button" data-x="del" style="margin-right:auto">' + ic("trash", 18) + "O'chirish</button>" : "") +
+      '<button class="btn soft" type="button" data-x="0">Bekor qilish</button><button class="btn pri" type="submit">Saqlash</button></div></form>';
+    document.body.appendChild(d);
+    var f = $("form", d); f.title.focus();
+    function close() { d.remove(); document.removeEventListener("keydown", key) }
+    function key(e) { if (e.key === "Escape") close() }
+    document.addEventListener("keydown", key);
+    d.addEventListener("click", function (e) {
+      if (e.target === d) return close();
+      var x = e.target.closest("[data-x]"); if (!x) return;
+      if (x.dataset.x === "0") return close();
+      if (x.dataset.x === "del") {
+        close();
+        ask({ title: "O'chirilsinmi?", text: r.title, ok: "O'chirish", danger: true }).then(function (v) {
+          if (v) rpc("admin_roadmap_delete", { p_id: r.id }).then(function () { toast("O'chirildi."); roadmapPage() }).catch(showErr);
+        });
+      }
+    });
+    f.addEventListener("submit", function (e) {
+      e.preventDefault(); if (!f.title.value.trim()) { f.title.focus(); return }
+      var p = { title: f.title.value, body: f.body.value, status: f.status.value, area: f.area.value, phase: f.phase.value, due: f.due.value, depends: f.depends.value, need: f.need.value };
+      if (r.id) { p.id = r.id; p.sort = r.sort; if (r.status === "done" && p.status === "done") p.done_on = r.done_on }
+      var b = $('[type="submit"]', f); b.disabled = true;
+      rpc("admin_roadmap_save", { p: p }).then(function () { close(); toast("Saqlandi."); if (p.status !== RMT && !(RMT === "plan" && p.status === "doing")) { RMT = p.status === "doing" ? "plan" : p.status; save("kaleet.admin.rmtab", RMT) } roadmapPage() })
+        .catch(function (er) { b.disabled = false; showErr(er) });
+    });
+  }
+
   /* ---------- 6. Adminlar ---------- */
   var PERMS = [["Statistikani ko'rish", 1], ["E'lonlarni tasdiqlash va rad etish", 1], ["Shikoyatlarni ko'rib chiqish", 1], ["Foydalanuvchini ogohlantirish va bloklash", 1],
     ["Moderator izohi qoldirish", 1], ["Adminlar va rollarni boshqarish", 0]];
@@ -677,6 +795,14 @@
   document.addEventListener("click", function (e) {
     var big = e.target.closest("[data-big]");
     if (big) { window.open(big.dataset.big, "_blank", "noopener"); return }
+    var rmx = e.target.closest("[data-rm-id],[data-rmt],[data-rma]");
+    if (rmx) {
+      if (rmx.dataset.rmt) { RMT = rmx.dataset.rmt; save("kaleet.admin.rmtab", RMT); rmDraw() }
+      else if (rmx.dataset.rma != null) { RMA = rmx.dataset.rma; rmDraw() }
+      else { var id = +rmx.dataset.rmId; rmEdit((RM || []).filter(function (r) { return r.id === id })[0]) }
+      return;
+    }
+    if (e.target.closest('[data-act="rmadd"]')) { rmEdit(null); return }
     var t = e.target.closest("[data-act],[data-per],[data-uf],[data-pg],[data-ls],[data-mod],[data-rs],[data-rep],[data-rm],[data-rev],[data-del],[data-rper]"); if (!t) return;
     var d = t.dataset, uid = d.uid || root.dataset.user;
     if (d.act === "theme") { save(TK, theme() === "dark" ? "light" : "dark"); applyTheme(); $$('[data-act="theme"]').forEach(function (b) { b.innerHTML = ic(theme() === "dark" ? "sun" : "moon") }); return }
@@ -795,6 +921,7 @@
     if (path === "/reports") return { name: "reports", params: params };
     if (path === "/admins") return { name: "admins", params: params };
     if (path === "/revenue") return { name: "revenue", params: params };
+    if (path === "/roadmap") return { name: "roadmap", params: params };
     return { name: "stats", params: params };
   }
   function render() {
@@ -812,7 +939,7 @@
     }
     if (r.name === "login") { location.hash = "#/"; return }
     window.scrollTo(0, 0);
-    ({ stats: statsPage, users: usersPage, listings: listingsPage, reports: reportsPage, admins: adminsPage, revenue: revenuePage }[r.name] || function () { userPage(r.id) })();
+    ({ stats: statsPage, users: usersPage, listings: listingsPage, reports: reportsPage, admins: adminsPage, revenue: revenuePage, roadmap: roadmapPage }[r.name] || function () { userPage(r.id) })();
   }
   window.addEventListener("hashchange", render);
   render();
