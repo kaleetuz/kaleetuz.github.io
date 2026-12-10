@@ -701,7 +701,7 @@
     if (m.warn && m.warn.length) h += '<div class="note" role="note" style="margin-bottom:16px">' + ic("alert", 18) + "<span>Ba'zi ma'lumotlarni Meta bermadi: " + esc(m.warn.join(" · ")) + "</span></div>";
 
     h += '<section class="kpis" aria-label="Asosiy ko\'rsatkichlar">' +
-      kpi("Reklama sarfi", usd(spU), '<span class="s">' + (spS ? "≈ " + som(Math.round(spS)) : "Dollar kursi olinmadi") +
+      kpi("Reklama sarfi", usd(spU), '<span class="s">' + (rt || cur === "UZS" ? "≈ " + som(Math.round(spS)) : "Dollar kursi olinmadi") +
         (m.budget && m.budget.daily ? " · kunlik byudjet " + usd(toU(m.budget.daily, cur, rt)) + " (" + m.budget.n + " ta faol)" : "") + "</span>") +
       kpi("Yangi foydalanuvchilar", num(nu), '<span class="s">1 ta foydalanuvchi: ' + per(nu) + "</span>") +
       kpi("Yangi e'lonlar", num(nl), '<span class="s">1 ta e\'lon: ' + per(nl) + "</span>") +
