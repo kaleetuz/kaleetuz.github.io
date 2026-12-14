@@ -94,6 +94,7 @@
     user_blocked: "Bloklandi", user_unblocked: "Blokdan chiqarildi", user_warned: "Ogohlantirish berildi", note_added: "Izoh qo'shildi",
     listing_active: "E'lon faollashtirildi", listing_rejected: "E'lon rad etildi", listing_archived: "E'lon arxivlandi", listing_pending: "E'lon moderatsiyaga qaytarildi",
     report_resolved: "Shikoyat hal qilindi", report_dismissed: "Shikoyat asossiz deb topildi", report_in_progress: "Shikoyat ko'rib chiqilmoqda", report_new: "Shikoyat qayta ochildi",
+    listing_posted: "Kaleet Group nomidan e'lon joylandi",
     admin_role_set: "Admin roli berildi", admin_role_removed: "Admin roli olib tashlandi"
   };
   function badge(map, k) { var v = map[k] || [k, "mut"]; return '<span class="b ' + v[1] + '">' + esc(v[0]) + "</span>" }
@@ -289,7 +290,7 @@
       '<a class="brand" href="#/"><span class="logo" style="width:40px;height:40px"><img src="logo.png" alt=""></span><span><b>Kaleet</b><small>Admin panel</small></span></a>' +
       '<nav class="nav" aria-label="Asosiy menyu">' +
       a("stats", "#/", "stats", "Statistika") + a("users", "#/users", "users", "Foydalanuvchilar") +
-      a("listings", "#/listings", "home", "E'lonlar", (NAVC.pending || 0) + (NAVC.review || 0)) + a("reports", "#/reports", "flag", "Shikoyatlar", NAVC.reports) +
+      a("listings", "#/listings", "home", "E'lonlar", (NAVC.pending || 0) + (NAVC.review || 0)) + a("post", "#/post", "plus", "E'lon qo'shish") + a("reports", "#/reports", "flag", "Shikoyatlar", NAVC.reports) +
       a("revenue", "#/revenue", "money", "Daromad") +
       (dev ? a("ads", "#/ads", "ads", "Reklama") + a("roadmap", "#/roadmap", "map", "Roadmap") + a("admins", "#/admins", "shield", "Adminlar") : "") + "</nav>" +
       '<div class="me">' + av("av", "", ME && (ME.name || ME.login)) + '<span class="who"><b>' + esc(ME && (ME.name || ME.login) || "") +
@@ -1213,6 +1214,423 @@
     });
   }
 
+  /* ---------- E'lon qo'shish (Kaleet Group nomidan) ----------
+     Telegram kanalidagi e'lon matni → maydonlar; rasmlar ilovadagidek logo + kichik nusxa bilan yuklanadi;
+     e'lon supabase/app_update_21.sql dagi admin_post_listing orqali darhol faol bo'ladi (30 kundan keyin arxivga). */
+  var NREG = [["Toshkent shahri","г. Ташкент",["Bektemir","Chilonzor","Mirobod","Mirzo Ulug'bek","Olmazor","Sergeli","Shayxontohur","Uchtepa","Yakkasaroy","Yangihayot","Yashnobod","Yunusobod"]],["Toshkent viloyati","Ташкентская обл.",["Nurafshon shahri","Olmaliq shahri","Angren shahri","Bekobod shahri","Ohangaron shahri","Chirchiq shahri","Yangiyo'l shahri","Bekobod tumani","Bo'ka tumani","Bo'stonliq tumani","Chinoz tumani","Qibray tumani","Ohangaron tumani","Oqqo'rg'on tumani","Parkent tumani","Piskent tumani","Quyi Chirchiq tumani","O'rta Chirchiq tumani","Yangiyo'l tumani","Yuqori Chirchiq tumani","Zangiota tumani","Toshkent tumani"]],["Andijon viloyati","Андижанская обл.",["Andijon shahri","Xonobod shahri","Andijon tumani","Asaka tumani","Baliqchi tumani","Bo'ston tumani","Buloqboshi tumani","Izboskan tumani","Jalaquduq tumani","Xo'jaobod tumani","Qo'rg'ontepa tumani","Marhamat tumani","Oltinko'l tumani","Paxtaobod tumani","Shahrixon tumani","Ulug'nor tumani"]],["Buxoro viloyati","Бухарская обл.",["Buxoro shahri","Kogon shahri","Olot tumani","Buxoro tumani","G'ijduvon tumani","Jondor tumani","Kogon tumani","Qorako'l tumani","Qorovulbozor tumani","Peshku tumani","Romitan tumani","Shofirkon tumani","Vobkent tumani"]],["Farg'ona viloyati","Ферганская обл.",["Farg'ona shahri","Marg'ilon shahri","Qo'qon shahri","Quvasoy shahri","Oltiariq tumani","Bag'dod tumani","Beshariq tumani","Buvayda tumani","Dang'ara tumani","Farg'ona tumani","Furqat tumani","Qo'shtepa tumani","Quva tumani","Rishton tumani","So'x tumani","Toshloq tumani","Uchko'prik tumani","O'zbekiston tumani","Yozyovon tumani"]],["Jizzax viloyati","Джизакская обл.",["Jizzax shahri","Arnasoy tumani","Baxmal tumani","Do'stlik tumani","Forish tumani","G'allaorol tumani","Sharof Rashidov tumani","Mirzacho'l tumani","Paxtakor tumani","Yangiobod tumani","Zomin tumani","Zafarobod tumani","Zarbdor tumani"]],["Xorazm viloyati","Хорезмская обл.",["Urganch shahri","Xiva shahri","Bog'ot tumani","Gurlan tumani","Xonqa tumani","Hazorasp tumani","Xiva tumani","Qo'shko'pir tumani","Shovot tumani","Urganch tumani","Yangiariq tumani","Yangibozor tumani","Tuproqqal'a tumani"]],["Namangan viloyati","Наманганская обл.",["Namangan shahri","Chortoq tumani","Chust tumani","Kosonsoy tumani","Mingbuloq tumani","Namangan tumani","Norin tumani","Pop tumani","To'raqo'rg'on tumani","Uchqo'rg'on tumani","Uychi tumani","Yangiqo'rg'on tumani","Davlatobod tumani"]],["Navoiy viloyati","Навоийская обл.",["Navoiy shahri","Zarafshon shahri","G'ozg'on shahri","Karmana tumani","Konimex tumani","Navbahor tumani","Nurota tumani","Qiziltepa tumani","Tomdi tumani","Uchquduq tumani","Xatirchi tumani"]],["Qashqadaryo viloyati","Кашкадарьинская обл.",["Qarshi shahri","Shahrisabz shahri","Chiroqchi tumani","Dehqonobod tumani","G'uzor tumani","Qamashi tumani","Qarshi tumani","Kasbi tumani","Kitob tumani","Koson tumani","Mirishkor tumani","Muborak tumani","Nishon tumani","Shahrisabz tumani","Yakkabog' tumani","Ko'kdala tumani"]],["Qoraqalpog'iston Respublikasi","Республика Каракалпакстан",["Nukus shahri","Amudaryo tumani","Beruniy tumani","Bo'zatov tumani","Chimboy tumani","Ellikqal'a tumani","Kegeyli tumani","Mo'ynoq tumani","Nukus tumani","Qanliko'l tumani","Qo'ng'irot tumani","Qorao'zak tumani","Shumanay tumani","Taxtako'pir tumani","To'rtko'l tumani","Xo'jayli tumani","Taxiatosh tumani"]],["Samarqand viloyati","Самаркандская обл.",["Samarqand shahri","Kattaqo'rg'on shahri","Bulung'ur tumani","Ishtixon tumani","Jomboy tumani","Kattaqo'rg'on tumani","Narpay tumani","Nurobod tumani","Oqdaryo tumani","Pastdarg'om tumani","Paxtachi tumani","Payariq tumani","Qo'shrabot tumani","Samarqand tumani","Toyloq tumani","Urgut tumani"]],["Sirdaryo viloyati","Сырдарьинская обл.",["Guliston shahri","Shirin shahri","Yangiyer shahri","Boyovut tumani","Guliston tumani","Mirzaobod tumani","Oqoltin tumani","Sardoba tumani","Sayxunobod tumani","Sirdaryo tumani","Xovos tumani"]],["Surxondaryo viloyati","Сурхандарьинская обл.",["Termiz shahri","Shargun shahri","Angor tumani","Bandixon tumani","Boysun tumani","Denov tumani","Jarqo'rg'on tumani","Qiziriq tumani","Qumqo'rg'on tumani","Muzrabot tumani","Oltinsoy tumani","Sariosiyo tumani","Sherobod tumani","Sho'rchi tumani","Termiz tumani","Uzun tumani"]]];
+  var NCITY = {}; NREG.forEach(function (r) { NCITY[r[0]] = r[2] });
+  var NTY = ["Hovli", "Kvartira", "Ofis", "Do'kon", "Yer maydoni", "Ombor", "O'quv markazi", "Biznes markazi", "Savdo markazi", "Restoran / Kafe"];
+  var NRP = ["Yangi", "Yevroremont", "Yaxshi", "O'rtacha", "Ta'mir talab", "Ta'mirsiz"];
+  function nrp(t) { return t === "Hovli" || t === "Kvartira" ? ["Yangi", "Korobka"].concat(NRP.slice(1)) : NRP }
+  function ntyF(t) {
+    var land = t === "Yer maydoni", st = t === "Ombor", rs = t === "Restoran / Kafe";
+    return { area: !land, land: land || t === "Hovli", rooms: !land, floor: !(land || st || t === "Hovli" || t === "Biznes markazi"),
+      floors: !(land || st || rs), ceil: st, repair: !land };
+  }
+  var NAMG = {
+    home: ["Mebel", "Konditsioner", "Maishiy texnika", "Internet", "Gaz", "Issiq suv", "Markaziy isitish", "Lift", "Balkon", "Avtoturargoh", "Qo'riqlash", "Oshxona mebeli", "Domofon", "Videokuzatuv", "Bolalar maydonchasi", "Yangi qurilgan uy"],
+    hovli: ["Mebel", "Konditsioner", "Maishiy texnika", "Internet", "Gaz", "Issiq suv", "Markaziy isitish", "Bog'", "Avtoturargoh", "Garaj", "Yerto'la", "Hammom / sauna", "Basseyn", "Kanalizatsiya", "Ichkarida hojatxona va dush"],
+    office: ["Konditsioner", "Internet", "Lift", "Avtoturargoh", "Qo'riqlash", "Mebel", "Alohida kirish", "Qabulxona", "Konferens zal", "Videokuzatuv", "Yong'in xavfsizligi tizimi", "Hojatxona", "24/7 kirish"],
+    shop: ["Konditsioner", "Internet", "Avtoturargoh", "Qo'riqlash", "Ko'cha tomonda (birinchi qator)", "Vitrina", "Alohida kirish", "Ventilyatsiya", "Oshxona jihozlari", "Yozgi maydoncha", "Videokuzatuv", "Hojatxona"],
+    store: ["Qo'riqlash", "Avtoturargoh", "Yuk tushirish rampasi", "Yuk mashinasi kira oladi", "Uch fazali elektr (380V)", "Isitish", "Ventilyatsiya", "Videokuzatuv", "Yong'in xavfsizligi tizimi"],
+    land: ["Elektr", "Gaz", "Suv", "Kanalizatsiya", "Asfalt yo'l", "Devor bilan o'ralgan", "Mevali bog'", "Qurilishga ruxsat bor", "Hujjatlari tayyor (kadastr)"]
+  };
+  function nam(t, deal) {
+    var g = t === "Hovli" ? "hovli" : /^(Ofis|Biznes markazi|O'quv markazi)$/.test(t) ? "office" : /^(Do'kon|Restoran \/ Kafe|Savdo markazi)$/.test(t) ? "shop" : t === "Ombor" ? "store" : t === "Yer maydoni" ? "land" : "home";
+    var l = NAMG[g].slice(); if (deal === "rent" && (g === "home" || g === "hovli")) l = l.concat(["Bolalar bilan mumkin", "Uy hayvonlari bilan mumkin", "Talabalar uchun"]); return l;
+  }
+  function nroomL(t) { return t === "Ombor" ? "Bo'limlar" : t === "Restoran / Kafe" ? "Zallar" : /^(Ofis|O'quv markazi|Biznes markazi|Savdo markazi)$/.test(t) ? "Kabinetlar" : "Xonalar" }
+
+  /* --- matnni tahlil qilish --- */
+  var CYR = { "а": "a", "б": "b", "в": "v", "г": "g", "д": "d", "е": "e", "ё": "yo", "ж": "j", "з": "z", "и": "i", "й": "y", "к": "k", "л": "l", "м": "m", "н": "n", "о": "o", "п": "p", "р": "r", "с": "s", "т": "t", "у": "u", "ф": "f", "х": "h", "ц": "ts", "ч": "ch", "ш": "sh", "щ": "sh", "ъ": "", "ы": "i", "ь": "", "э": "e", "ю": "yu", "я": "ya", "ў": "o", "қ": "q", "ғ": "g", "ҳ": "h" };
+  function lat(s) { return String(s || "").toLowerCase().replace(/[а-яёўқғҳ]/g, function (c) { return CYR[c] != null ? CYR[c] : c }).replace(/[‘’ʻʼ`´]/g, "'") }
+  /* Joy nomlarini solishtirish uchun: o/a, x/h, q/k farqlari va qo'shimchalar olib tashlanadi */
+  function pkey(s) { return lat(s).replace(/ (tumani|shahri)$/, "").replace(/g'/g, "g").replace(/o'/g, "o").replace(/'/g, "").replace(/[^a-z]/g, "").replace(/o/g, "a").replace(/x/g, "h").replace(/q/g, "k").replace(/yo/g, "e").replace(/ye/g, "e") }
+  function pnum(s) { return parseFloat(String(s).replace(/\s/g, "").replace(",", ".")) || 0 }
+  function grp(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, " ") }
+  function parseTg(raw) {
+    var o = {}, src = String(raw || ""), t = lat(src), m;
+    var tk = " " + pkey(src.replace(/\n/g, " ")) + " ";
+    /* telefon (birinchisi) */
+    var ph = /\+?\s*998[\s\-().]*(\d{2})[\s\-().]*(\d{3})[\s\-.]*(\d{2})[\s\-.]*(\d{2})(?!\d)/.exec(src) ||
+             /(?:^|[^\d])\(?(\d{2})\)?[ \-.]?(\d{3})[ \-.]?(\d{2})[ \-.]?(\d{2})(?!\d)/.exec(src);
+    if (ph) {
+      o.phone = ph[1] + ph[2] + ph[3] + ph[4];
+      var after = src.slice(ph.index + ph[0].length).split("\n")[0].replace(/^[\s,\-–—:|]+/, "");
+      var nm = /^([A-ZА-ЯЁЎҚҒҲ][A-Za-zА-Яа-яЁёЎўҚқҒғҲҳ'‘’ʻ]{1,20}(?:\s+[A-ZА-ЯЁЎҚҒҲ][A-Za-zА-Яа-яЁёЎўҚқҒғҲҳ'‘’ʻ]{1,20})?)/.exec(after);
+      if (!nm) {   /* "Aziz: +998…" yoki "Мурожаат: Азиз" */
+        var before = src.slice(0, ph.index).split("\n").pop().replace(/[\s,\-–—:|📞☎️📱]+$/, "");
+        nm = /([A-ZА-ЯЁЎҚҒҲ][A-Za-zА-Яа-яЁёЎўҚқҒғҲҳ'‘’ʻ]{1,20})$/.exec(before);
+      }
+      if (nm && !/^(Tel|Тел|Телефон|Aloqa|Связь|Murojaat|Мурожаат|Контакт|Kontakt|Narxi|Цена|Нархи)$/i.test(nm[1])) o.name = nm[1];
+    }
+    var tx = t.replace(ph ? lat(ph[0]) : "\u0000", " ");
+    /* bitim */
+    if (/(ijara|arend|sdaet|sdayot|sdaetsya|sdayotsya|v mesyats|oyiga|в месяц|\/\s*oy\b|\/\s*mes)/.test(tx)) o.deal = "rent";
+    else if (/(sotil|sotuv|sotaman|prodaj|prodayot|prodaet|prodayu)/.test(tx)) o.deal = "sale";
+    /* turi */
+    if (/(biznes.?markaz|biznes.?tsentr|business.?cent)/.test(tx)) o.type = "Biznes markazi";
+    else if (/(savdo.?markaz|torgov|\btts?\b)/.test(tx)) o.type = "Savdo markazi";
+    else if (/(o'quv.?markaz|ucheb|o'quv)/.test(tx)) o.type = "O'quv markazi";
+    else if (/kvartir/.test(tx)) o.type = "Kvartira";
+    else if (/(hovli|xovli|\bdom\b|chastn|kottedj|kottej|uchastok s domom)/.test(tx)) o.type = "Hovli";
+    else if (/(xonali|komnat|\d\s*-?\s*k\b|novostro|vtorich|(?:^|[^\d\/])\d\s*\/\s*\d{1,2}\s*\/\s*\d{1,2}(?![\d\/]))/.test(tx)) o.type = "Kvartira";
+    else if (/(restoran|\bkafe\b|kafe\b|choyxona)/.test(tx)) o.type = "Restoran / Kafe";
+    else if (/(ombor|sklad)/.test(tx)) o.type = "Ombor";
+    else if (/(ofis|офис|office)/.test(tx)) o.type = "Ofis";
+    else if (/(do'kon|dokon|magazin|butik)/.test(tx)) o.type = "Do'kon";
+    else if (/(yer maydon|uchastok|zemel|sotix|sotok|sotka)/.test(tx)) o.type = "Yer maydoni";
+    /* xonalar, maydon, qavat */
+    if ((m = /(\d{1,2})\s*-?\s*(xonali|xona|komnat|k\b|kh\b)/.exec(tx))) o.rooms = +m[1] >= 9 ? "9+" : String(+m[1]);
+    if ((m = /(\d{1,5}(?:[.,]\d{1,2})?)\s*(m2|m²|m\^2|kv\.?\s*m|kvm|kv\b|metr|m\b)/.exec(tx))) o.area = String(pnum(m[1])).replace(".", ",");
+    if ((m = /(\d{1,4}(?:[.,]\d{1,2})?)\s*(sotix|sotok|sotka|sot\b)/.exec(tx))) o.land = String(pnum(m[1])).replace(".", ",");
+    if ((m = /(?:^|[^\d\/])(\d)\s*\/\s*(\d{1,2})\s*\/\s*(\d{1,2})(?![\d\/])/.exec(tx)) && +m[2] <= +m[3]) { if (!o.rooms) o.rooms = m[1]; o.floor = String(+m[2]); o.floors = String(+m[3]) }
+    else if ((m = /(\d{1,2})\s*\/\s*(\d{1,2})(?!\d)/.exec(tx)) && +m[1] <= +m[2] && +m[2] <= 60) { o.floor = String(+m[1]); o.floors = String(+m[2]) }
+    else if ((m = /etaj\s*(\d{1,2})\s*(?:iz|\/)\s*(\d{1,2})/.exec(tx)) || (m = /(\d{1,2})\s*-?\s*(?:qavat|etaj)\w*\s*(?:dan|iz)?\s*(\d{1,2})\s*-?\s*(?:qavat|etaj)/.exec(tx))) { o.floor = String(+m[1]); o.floors = String(+m[2]) }
+    else {
+      if ((m = /(\d{1,2})\s*-?\s*(qavatli|etajn)/.exec(tx))) o.floors = String(+m[1]);
+      if ((m = /(\d{1,2})\s*-?\s*(qavat|etaj)(?!li|n)/.exec(tx)) || (m = /etaj\s*:?\s*(\d{1,2})/.exec(tx))) o.floor = String(+m[1]);
+    }
+    /* narx */
+    var cur = null, val = 0;
+    if ((m = /(\d[\d .,]{0,14}?)\s*(mln|million|mlrd)\s*(so'm|som|sum|сум)?/.exec(tx))) { val = pnum(m[1]) * (/mlrd/.test(m[2]) ? 1e9 : 1e6); cur = "so'm" }
+    else if ((m = /\$\s*(\d[\d .,]*\d|\d)\s*(k\b|ming)?/.exec(tx)) || (m = /(\d[\d .,]*\d|\d)\s*(k\b|ming)?\s*(\$|usd|dollar|u\.?\s?e\.?|y\.?\s?e\.?|ye\b)/.exec(tx))) {
+      val = pnum(String(m[1]).replace(/[.,](?=\d{3}\b)/g, "")) * (m[2] && /k|ming/.test(m[2]) ? 1000 : 1); cur = "$";
+    } else if ((m = /(\d[\d .,]*\d)\s*(so'm|som\b|sum\b)/.exec(tx))) { val = pnum(String(m[1]).replace(/[.,](?=\d{3}\b)/g, "")); cur = "so'm" }
+    if (cur && val > 0) { o.price = grp(val); o.cur = cur }
+    /* remont */
+    if (/(evro|yevro|dizayn|dizain)/.test(tx)) o.repair = "Yevroremont";
+    else if (/(korobka|chernov|bez otdelk)/.test(tx)) o.repair = "Korobka";
+    else if (/(ta'mir talab|trebuet|pod remont)/.test(tx)) o.repair = "Ta'mir talab";
+    else if (/(bez remont|ta'mirsiz|remontsiz)/.test(tx)) o.repair = "Ta'mirsiz";
+    else if (/(sredn|o'rtacha)/.test(tx)) o.repair = "O'rtacha";
+    else if (/(horosh|xoroshiy|yaxshi (remont|ta'mir)|svej|kosmetik)/.test(tx)) o.repair = "Yaxshi";
+    else if (/(yangi (remont|ta'mir|bino|uy)|novyy remont|noviy remont|novostro)/.test(tx)) o.repair = "Yangi";
+    /* qulayliklar */
+    var AMK = [["Mebel", /(mebel)/], ["Konditsioner", /(konditsion|kondits|kondey|konder|split)/], ["Maishiy texnika", /(texnika|tehnika)/], ["Internet", /(internet|wi-?fi|vay ?fay)/],
+      ["Gaz", /(\bgaz)/], ["Issiq suv", /(issiq suv|goryach|kolonka|boyler)/], ["Markaziy isitish", /(isitish|otoplen|otaplen)/], ["Lift", /(\blift)/], ["Balkon", /(balkon|lodj)/],
+      ["Avtoturargoh", /(parkov|avtoturargoh|stoyank|parking)/], ["Qo'riqlash", /(qo'riql|ohran|oxran)/], ["Oshxona mebeli", /(oshxona mebel|kuhonn|garnitur)/], ["Domofon", /(domofon)/],
+      ["Videokuzatuv", /(video ?kuzat|videonablyud|kamera)/], ["Bolalar maydonchasi", /(bolalar maydon|detskaya plosh|detskiy plosh)/], ["Garaj", /(garaj|garaz)/], ["Yerto'la", /(yerto'la|podval)/],
+      ["Hammom / sauna", /(hammom|sauna|banya)/], ["Basseyn", /(basseyn|bassein)/], ["Bog'", /(\bbog'|\bsad\b)/], ["Bolalar bilan mumkin", /(bolali|s det)/], ["Uy hayvonlari bilan mumkin", /(hayvon|s jivot)/],
+      ["Talabalar uchun", /(talaba|student)/], ["Alohida kirish", /(alohida kirish|otdelnyy vhod|otdelniy vhod)/], ["Ventilyatsiya", /(ventil)/], ["Vitrina", /(vitrin)/]];
+    o.am = AMK.filter(function (a) { return a[1].test(tx) }).map(function (a) { return a[0] });
+    /* hudud va tuman */
+    var regHit = null;
+    NREG.forEach(function (r) {
+      if (r[0] === "Toshkent viloyati") { if (!regHit && /(toshkent|tashkent)\w*\s*(vil|obl)/.test(tx)) regHit = r[0]; return }
+      if (!regHit && r[0] !== "Toshkent shahri" && (tk.indexOf(pkey(r[0].replace(/ viloyati$/, ""))) > -1 || tk.indexOf(pkey(r[1].replace(/ обл\.?$|^г\. /, "")).slice(0, 6)) > -1)) regHit = r[0] });
+    var order = NREG.slice().sort(function (a, b) { return (b[0] === regHit) - (a[0] === regHit) || (b[0] === "Toshkent shahri") - (a[0] === "Toshkent shahri") });
+    order.some(function (r) {
+      return r[2].some(function (d) {
+        var k = pkey(d); if (k.length < 4 || d === "Toshkent tumani" && !/(toshkent|tashkent)\w*\s*(tuman|rayon)/.test(tx)) return false;
+        if (tk.indexOf(k.slice(0, Math.max(5, k.length - 1))) > -1) { o.city = r[0]; o.dist = d; return true }
+        return false;
+      });
+    });
+    if (!o.city && regHit) o.city = regHit;
+    if (!o.city && /toshkent|tashkent/.test(tx)) o.city = "Toshkent shahri";
+    /* mo'ljal */
+    if ((m = /(?:mo'ljal|orientir|ориентир)\s*[:\-–]?\s*([^\n]{2,80})/i.exec(lat(src)))) {
+      var line = src.split("\n").filter(function (l) { return /mo'ljal|mo‘ljal|moʻljal|ориентир|orientir/i.test(l) })[0];
+      if (line) o.addr = line.replace(/^.*?(mo['‘ʻ]ljal|ориентир|orientir)\s*[:\-–]?\s*/i, "").trim();
+    }
+    /* mo'ljal topilmasa: tuman yozilgan qatordagi verguldan keyingi qism ("Юнусабад, 11-квартал") */
+    if (!o.addr && o.dist) {
+      var dk = pkey(o.dist).slice(0, 5);
+      src.split("\n").some(function (l) {
+        var c = l.indexOf(","); if (c < 0 || pkey(l.slice(0, c)).indexOf(dk) < 0) return false;
+        var rest = l.slice(c + 1).replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, "").trim();
+        if (rest && rest.length <= 80 && !/\d{2}[\s\-]?\d{3}[\s\-]?\d{2}/.test(rest)) { o.addr = rest; return true }
+        return false;
+      });
+    }
+    /* izoh: telefon, havola, @kanal va emojilarsiz asl matn */
+    o.note = src.replace(/(?:\+?\s*998)?[\s\-().]*\d{2}[\s\-().]*\d{3}[\s\-.]*\d{2}[\s\-.]*\d{2}(?!\d)/g, "")
+      .replace(/https?:\/\/\S+|t\.me\/\S+|@\w+|#\w+/g, "")
+      .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}]/gu, "")
+      .split("\n").map(function (l) { return l.replace(/\s{2,}/g, " ").trim() })
+      .filter(function (l) { return l && l !== o.name && !/^(tel|тел|телефон|murojaat|мурожаат|aloqa|связь|контакт|kontakt)\W*$/i.test(l) && !/(kanal|канал|obuna|подпис|reklama|реклама|batafsil|подробн)/i.test(l) && !/^[\s:,.\-–—|]*$/.test(l) })
+      .join("\n").slice(0, 500);
+    return o;
+  }
+
+  /* --- rasmlar: ilovadagi bilan bir xil logo va kichik nusxa --- */
+  var KPATH = ["M97 88L87 99L80 112L77 124L75 141L65 274L64 275L64 287L63 288L63 300L62 301L62 313L61 314L61 326L60 327L60 339L59 340L59 352L58 353L58 365L57 366L57 378L56 379L56 391L53 417L53 429L50 455L50 467L49 468L39 604L37 617L31 711L30 712L30 748L34 768L40 786L50 804L73 831L252 1010L295 1051L307 1060L323 1068L344 1075L365 1079L389 1079L405 1077L641 1032L753 1012L767 1012L791 1018L806 1030L867 1089L1245 1465L1250 1468L1265 1473L1288 1474L1289 1475L1362 1473L1380 1470L1390 1465L1403 1450L1406 1444L1408 1433L1408 1412L1409 1411L1408 1253L1407 1252L1406 1225L1402 1215L1374 1184L1341 1151L1330 1142L1321 1138L1310 1138L1300 1142L1255 1176L1238 1176L1230 1170L1184 1124L1175 1113L1172 1105L1172 1095L1174 1087L1191 1046L1196 1030L1197 1020L1194 1008L1181 991L1144 954L1113 927L1095 928L1079 937L1064 950L1046 963L1036 966L1029 965L1014 954L899 840L875 818L867 812L853 805L841 802L823 801L795 804L506 852L474 853L460 850L435 838L414 819L249 652L245 642L240 624L240 606L241 605L243 565L252 472L265 310L271 270L275 262L283 255L290 252L300 250L346 245L469 235L481 233L492 233L504 231L515 231L516 230L527 230L539 228L574 226L575 225L615 223L616 222L643 222L659 226L669 231L681 240L764 320L771 324L778 326L798 326L962 289L974 284L983 276L989 267L992 255L992 247L990 240L985 232L971 216L856 101L797 44L772 34L757 31L735 30L734 31L710 31L709 32L664 34L663 35L635 36L621 38L607 38L592 40L578 40L549 43L534 43L533 44L519 44L490 47L378 54L377 55L351 56L350 57L173 70L119 76L105 82Z", "M568 384L558 386L548 391L540 397L513 424L506 434L501 446L501 451L504 457L515 471L543 499L556 507L565 507L577 500L610 468L620 456L624 448L624 439L615 425L587 397L576 388Z", "M652 477L640 484L608 515L598 527L595 535L596 544L603 556L615 570L633 588L645 598L653 601L658 601L666 599L671 596L709 559L715 552L718 546L719 532L716 526L706 514L678 487L664 478Z", "M566 572L554 573L537 586L503 622L500 630L500 634L503 643L515 659L543 687L551 693L560 696L571 694L582 686L614 654L620 647L624 639L624 626L616 614L587 585L577 577Z", "M471 481L466 481L460 483L444 493L418 519L412 527L406 540L406 548L418 565L447 594L461 603L472 602L489 589L521 556L526 548L528 541L527 534L520 524L489 493L479 485Z"];
+  function nRead(f) {
+    return new Promise(function (r) {
+      var a = new FileReader(); a.onload = function () {
+        var im = new Image(); im.onload = function () {
+          var s = Math.min(1, 1200 / Math.max(im.width, im.height)), c = document.createElement("canvas");
+          c.width = Math.round(im.width * s); c.height = Math.round(im.height * s); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+          r(c.toDataURL("image/jpeg", .82));
+        }; im.onerror = function () { r(null) }; im.src = a.result;
+      }; a.onerror = function () { r(null) }; a.readAsDataURL(f);
+    });
+  }
+  function wmBake(u) {
+    return new Promise(function (r) {
+      var im = new Image();
+      im.onload = function () {
+        try {
+          var c = document.createElement("canvas"), w = im.width, h = im.height; c.width = w; c.height = h; var x = c.getContext("2d"); x.drawImage(im, 0, 0);
+          var fs = Math.max(14, Math.round(Math.min(w, h * 1.33) * .036)), lh = fs * 1.1, lw = lh * 1392 / 1458, gap = fs * .3, ff = '400 ' + fs + 'px -apple-system,"SF Pro Text","Helvetica Neue",Arial,sans-serif';
+          x.font = ff; try { x.letterSpacing = (-.04 * fs) + "px" } catch (e) {}
+          var tw = x.measureText("Kaleet").width, m = Math.round(fs * .85), X = w - m - tw - gap - lw, Y = h - m - lh;
+          x.save(); x.globalAlpha = .88; x.shadowColor = "rgba(0,0,0,.45)"; x.shadowBlur = fs * .22; x.shadowOffsetY = fs * .07; x.fillStyle = "#fff";
+          x.save(); x.translate(X, Y); x.scale(lw / 1392, lh / 1458); x.translate(-24, -24); KPATH.forEach(function (d) { x.fill(new Path2D(d)) }); x.restore();
+          x.textBaseline = "middle"; x.fillText("Kaleet", X + lw + gap, Y + lh * .55); x.restore(); r(c.toDataURL("image/jpeg", .86));
+        } catch (e) { r(null) }
+      };
+      im.onerror = function () { r(null) }; im.src = u;
+    });
+  }
+  function mkThumb(u) {
+    return new Promise(function (r) {
+      var im = new Image(); im.onload = function () {
+        try {
+          var s = Math.min(1, 720 / Math.max(im.width, im.height)), c = document.createElement("canvas");
+          c.width = Math.max(1, Math.round(im.width * s)); c.height = Math.max(1, Math.round(im.height * s)); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+          var w = null; try { w = c.toDataURL("image/webp", .72) } catch (x) {}
+          r({ webp: w && w.indexOf("data:image/webp") === 0 ? w : null, jpg: c.toDataURL("image/jpeg", .74) });
+        } catch (e) { r(null) }
+      }; im.onerror = function () { r(null) }; im.src = u;
+    });
+  }
+  function upFile(path, dataUrl) {
+    return token().then(function (t) {
+      var m = String(dataUrl).match(/^data:([^;]+);base64,(.*)$/); if (!m) throw E("bad_image");
+      var bin = atob(m[2]), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+      return fetch(CFG.url + "/storage/v1/object/listing-photos/" + path, { method: "POST", headers: { apikey: CFG.key, Authorization: "Bearer " + t, "Content-Type": m[1], "x-upsert": "false", "cache-control": "max-age=31536000" }, body: new Blob([u], { type: m[1] }) })
+        .then(function (r) { if (!r.ok) return r.text().then(function (x) { throw E("upload_failed", x, r.status) }); return CFG.url + "/storage/v1/object/public/listing-photos/" + path }, function () { throw E("network") });
+    });
+  }
+  function upListingPhoto(owner, dataUrl, name) {
+    return wmBake(dataUrl).then(function (w) {
+      var nm = w ? name.replace(/\.jpg$/, "-k.jpg") : name;
+      return upFile(owner + "/" + nm, w || dataUrl).then(function (url) {
+        return mkThumb(dataUrl).then(function (t) {
+          if (!t) return; var tn = owner + "/" + nm.replace(/\.jpg$/, "_t.jpg");
+          return (t.webp ? upFile(tn, t.webp) : Promise.reject()).catch(function () { return upFile(tn, t.jpg) }).catch(function () {});
+        }).then(function () { return url });
+      });
+    });
+  }
+  function delFiles(urls) {
+    var pre = CFG.url + "/storage/v1/object/public/listing-photos/", ps = [];
+    urls.forEach(function (u) { if (u.indexOf(pre) === 0) { var p = u.slice(pre.length); ps.push(p, p.replace(/\.jpg$/, "_t.jpg")) } });
+    if (!ps.length) return Promise.resolve();
+    return token().then(function (tk) { return req("/storage/v1/object/listing-photos", { method: "DELETE", token: tk, body: { prefixes: ps } }) }).catch(function () {});
+  }
+
+  /* --- sahifa --- */
+  var NP = null, POSTER;
+  function npReset(keep) {
+    NP = { text: "", deal: keep ? keep.deal : "sale", type: "", city: "Toshkent shahri", dist: "", addr: "", rooms: "", area: "", land: "", floor: "", floors: "", ceil: "",
+      price: "", cur: "$", repair: "", am: [], phone: "", name: "", note: "", photos: [], auto: {}, filled: 0, busy: false, err: "" };
+  }
+  function npMk() {
+    var f = ntyF(NP.type), W = NP;
+    var t = W.type === "Kvartira" && W.rooms ? W.rooms + " xonali kvartira" : (W.type === "Hovli" || W.type === "Yer maydoni") ? W.type + (W.land ? ", " + W.land + " sotix" : "") : W.type;
+    var fl = f.floor ? W.floor : "", fls = f.floors ? W.floors : "";
+    var m = W.type === "Yer maydoni" ? (W.land ? W.land + " sotix" : "") : W.area + " m²" + (fl && fls ? " · " + fl + "/" + fls + " qavat" : fls ? " · " + fls + " qavatli" : fl ? " · " + fl + "-qavat" : "") + (f.ceil && pnum(W.ceil) > 0 ? " · shift " + W.ceil + " m" : "");
+    var al = nam(W.type, W.deal), note = (W.addr.trim() ? "Mo'ljal: " + W.addr.trim() + (W.note.trim() ? "\n" : "") : "") + W.note.trim();
+    return { deal: W.deal, category: W.type, title: t, price: W.cur === "$" ? "$" + W.price : W.price + " so'm", city: W.city, address: W.dist + ", " + W.city, details: m,
+      rooms: f.rooms ? parseInt(W.rooms) || 0 : 0, repair: f.repair && nrp(W.type).indexOf(W.repair) > -1 ? W.repair : "", amenities: W.am.filter(function (a) { return al.indexOf(a) > -1 }),
+      note: note.slice(0, 500), contact_name: W.name.trim(), phone: W.phone, loc: null };
+  }
+  function npMissing() {
+    var W = NP, f = ntyF(W.type), x = [];
+    if (!W.photos.length) x.push("rasm");
+    if (!W.type) x.push("mulk turi");
+    if (!W.dist) x.push("tuman");
+    if (W.type && f.area && !(pnum(W.area) > 0)) x.push("maydon");
+    if (W.type === "Yer maydoni" && !(pnum(W.land) > 0)) x.push("yer maydoni (sotix)");
+    if (W.type === "Kvartira" && !(W.floor && W.floors)) x.push("qavat");
+    if (W.type && f.repair && !W.repair) x.push("remont");
+    if (!(pnum(W.price) > 0)) x.push("narx");
+    if (W.phone.length !== 9) x.push("telefon");
+    if (W.name.trim().length < 2) x.push("kontakt ismi");
+    return x;
+  }
+  function ok_(k) { return NP.auto[k] ? " ok-f" : "" }
+  function npInp(k, label, ph, mode) {
+    return '<label class="field">' + label + '<input data-np="' + k + '" class="' + ok_(k) + '" value="' + esc(NP[k]) + '" placeholder="' + esc(ph || "") + '"' + (mode ? ' inputmode="' + mode + '"' : "") + "></label>";
+  }
+  function fphone(p) { p = String(p || ""); return p.length === 9 ? "+998 " + p.slice(0, 2) + " " + p.slice(2, 5) + " " + p.slice(5, 7) + " " + p.slice(7) : p }
+  function npForm() {
+    var W = NP, f = ntyF(W.type), dists = NCITY[W.city] || [];
+    var row4 = [];
+    if (W.type && f.rooms) row4.push('<label class="field">' + nroomL(W.type) + '<select data-np="rooms" class="' + ok_("rooms") + '"><option value="">—</option>' + ["1", "2", "3", "4", "5", "6", "7", "8", "9+"].map(function (r) { return '<option' + (W.rooms === r ? " selected" : "") + ">" + r + "</option>" }).join("") + "</select></label>");
+    if (W.type && f.area) row4.push(npInp("area", "Maydon, m²", "0", "decimal"));
+    if (W.type && f.land) row4.push(npInp("land", W.type === "Yer maydoni" ? "Yer, sotix" : "Yer, sotix (ixt.)", "0", "decimal"));
+    if (W.type && f.floor) row4.push(npInp("floor", "Qavat", "0", "numeric"));
+    if (W.type && f.floors) row4.push(npInp("floors", "Qavatlar", "0", "numeric"));
+    if (W.type && f.ceil) row4.push(npInp("ceil", "Shift, m (ixt.)", "0", "decimal"));
+    var al = nam(W.type || "Kvartira", W.deal);
+    return '<section class="card"><h2>3. Ma\'lumotlar</h2>' +
+      '<div class="row"><div class="seg" role="group" aria-label="Bitim">' + [["sale", "Sotuv"], ["rent", "Ijara"]].map(function (d) { return '<button type="button" data-npdeal="' + d[0] + '" class="' + (W.deal === d[0] ? "on" : "") + '">' + d[1] + "</button>" }).join("") + "</div></div>" +
+      '<div class="chips wr">' + NTY.map(function (t) { return '<button type="button" class="chip sm' + (W.type === t ? " on" : "") + (W.type === t && W.auto.type ? " auto" : "") + '" data-npty="' + esc(t) + '">' + esc(t) + "</button>" }).join("") + "</div>" +
+      (W.type ? "" : '<p class="hint" style="margin:0">Mulk turini tanlang — qolgan maydonlar shunga qarab chiqadi.</p>') +
+      '<div class="np2"><label class="field">Hudud<select data-np="city" class="' + ok_("city") + '">' + NREG.map(function (r) { return "<option" + (W.city === r[0] ? " selected" : "") + ">" + esc(r[0]) + "</option>" }).join("") + "</select></label>" +
+      '<label class="field">Shahar / tuman<select data-np="dist" class="' + ok_("dist") + '"><option value="">Tanlang</option>' + dists.map(function (d) { return "<option" + (W.dist === d ? " selected" : "") + ">" + esc(d) + "</option>" }).join("") + "</select></label></div>" +
+      npInp("addr", "Mo'ljal (ixtiyoriy)", "Masalan: 11-kvartal, Mega Planet yonida") +
+      (row4.length ? '<div class="np4">' + row4.join("") + "</div>" : "") +
+      '<div class="np2"><label class="field">' + (W.deal === "rent" ? "Narx (oyiga)" : "Narx") + '<div class="row" style="flex-wrap:nowrap"><input data-np="price" class="' + ok_("price") + '" value="' + esc(W.price) + '" placeholder="0" inputmode="numeric" style="flex:1;min-width:0">' +
+      '<div class="seg">' + ["$", "so'm"].map(function (c) { return '<button type="button" data-npcur="' + c + '" class="' + (W.cur === c ? "on" : "") + '">' + c + "</button>" }).join("") + "</div></div></label>" +
+      (W.type && f.repair ? '<label class="field">Remont<select data-np="repair" class="' + ok_("repair") + '"><option value="">Tanlang</option>' + nrp(W.type).map(function (r) { return "<option" + (W.repair === r ? " selected" : "") + ">" + esc(r) + "</option>" }).join("") + "</select></label>" : "<span></span>") + "</div>" +
+      '<div class="field">Qulayliklar<div class="chips wr" style="margin-top:4px">' + al.map(function (a) { return '<button type="button" class="chip sm' + (W.am.indexOf(a) > -1 ? " on" : "") + '" data-npam="' + esc(a) + '">' + esc(a) + "</button>" }).join("") + "</div></div>" +
+      '<div class="np2"><label class="field">Sotuvchi telefoni<input data-np="phone" class="' + ok_("phone") + '" value="' + esc(fphone(W.phone)) + '" placeholder="+998 90 123 45 67" inputmode="tel"></label>' + npInp("name", "Kontakt ismi", "Ism") + "</div>" +
+      '<label class="field"><span>Izoh · <span id="npcn">' + NP.note.length + '/500</span></span><textarea data-np="note" maxlength="500" class="' + ok_("note") + '" placeholder="Mulk haqida qo\'shimcha ma\'lumot">' + esc(W.note) + "</textarea></label></section>";
+  }
+  function npPhotos() {
+    var W = NP;
+    return '<section class="card"><div class="ch"><h2>2. Rasmlar</h2><span>' + W.photos.length + " / 10 · birinchisi asosiy</span></div>" +
+      (W.photos.length < 10 ? '<label class="npdrop" id="npdrop">' + ic("photo") + '<span>Rasmlarni shu yerga tashlang, <b>tanlang</b> yoki Ctrl+V bilan qo\'ying</span><input type="file" accept="image/*" multiple hidden id="npfile"></label>' : "") +
+      (W.photos.length ? '<div class="npth">' + W.photos.map(function (p, i) {
+        return '<div class="th" draggable="true" data-npi="' + i + '" style="background-image:url(' + p + ')"><button type="button" class="x" data-nprm="' + i + '" aria-label="O\'chirish">✕</button>' + (i === 0 ? '<span class="m">Asosiy</span>' : "") + "</div>";
+      }).join("") + "</div>" : "") +
+      '<p class="hint" style="margin:0">Kaleet logosi va kichik nusxalar ilovadagidek avtomatik qo\'shiladi. Tartibni sudrab o\'zgartirish mumkin.</p></section>';
+  }
+  function npPreview() {
+    var W = NP, o = npMk(), miss = npMissing(), P = POSTER;
+    var role = P ? (ROLE[P.role] || "Rieltor") : "";
+    var acc = P ? '<div class="npacc"><span class="av2"><img src="logo.png" alt=""></span><span><b>' + esc(P.name) + "</b><small>" + esc(role) + " · " + num(P.active) + ' ta faol e\'lon</small></span><span class="badge">Cheksiz</span></div>'
+      : POSTER === null ? '<div class="note" role="note" style="background:var(--warn2)">' + ic("alert", 18) + "<span>Kaleet Group hisobi bazaga hali ulanmagan. <b>supabase/app_update_21.sql</b> ishga tushirilgach, shu yerda paydo bo'ladi.</span></div>"
+      : '<div class="loading" style="padding:12px">Hisob tekshirilmoqda…</div>';
+    var card = '<div class="lc2"><div class="im"' + (W.photos[0] ? ' style="background-image:url(' + W.photos[0] + ')"' : "") + ">" + (W.photos[0] ? "" : ic("photo", 32)) +
+      (W.photos.length > 1 ? '<div class="dots">' + W.photos.map(function (_, i) { return "<i" + (i === 0 ? ' class="on"' : "") + "></i>" }).join("") + "</div>" : "") + "</div>" +
+      '<div class="tx"><div class="p">' + (pnum(W.price) > 0 ? esc(o.price) + (W.deal === "rent" ? ' <span class="pm">/ oy</span>' : "") : '<span style="color:var(--tx2)">Narx</span>') + "</div>" +
+      '<div class="t">' + esc(o.title || "Mulk turi") + "</div>" +
+      '<div class="a">' + esc(W.dist ? o.address : W.city) + "</div>" +
+      (W.type && o.details.replace(/^ m²$/, "") ? '<div class="a">' + esc(o.details) + "</div>" : "") +
+      (P && P.role === "realtor" ? '<span class="lbl">Rieltordan</span>' : "") + "</div></div>";
+    return '<section class="card"><h2>Ilovada shunday ko\'rinadi</h2>' + acc + card +
+      (W.err ? '<div class="err" role="alert">' + esc(W.err) + "</div>" : "") +
+      '<button type="button" class="btn pri big" id="nppub"' + (W.busy || !P ? " disabled" : "") + ">" + (W.busy ? esc(W.busy) : "E'lonni joylash") + "</button>" +
+      (miss.length && !W.busy ? '<p class="hint" style="margin:0;text-align:center">To\'ldirilmagan: ' + esc(miss.join(", ")) + "</p>"
+        : '<p class="hint" style="margin:0;text-align:center">Darhol faol bo\'ladi · 30 kundan keyin avtomatik berkitiladi</p>') + "</section>";
+  }
+  function npDraw(part) {
+    if (route().name !== "post") return;
+    if (part === "pv") { var pv = $("#nppv"); if (pv) pv.innerHTML = npPreview(); return }
+    var y = window.scrollY;
+    $("#npph").innerHTML = npPhotos(); $("#npfm").innerHTML = npForm(); $("#nppv").innerHTML = npPreview();
+    window.scrollTo(0, y);
+  }
+  function postPage() {
+    if (!NP) npReset();
+    root.innerHTML = shell("post", header("E'lon qo'shish", "Kaleet Group nomidan · moderatsiyasiz, darhol faol bo'ladi") +
+      '<div class="npg"><div class="npl">' +
+      '<section class="card"><div class="ch"><h2>1. Telegram\'dagi matn</h2><span>ixtiyoriy</span></div>' +
+      '<textarea class="nptg" id="nptg" placeholder="Kanaldagi e\'lon matnini shu yerga to\'liq qo\'ying">' + esc(NP.text) + "</textarea>" +
+      '<div class="row"><button type="button" class="btn pri" id="npparse" style="min-height:44px;font-size:14px">Matndan to\'ldirish</button><span class="npfill" id="npfill">' +
+      (NP.filled ? ic("check", 18) + " " + NP.filled + " ta maydon to'ldirildi — tekshirib chiqing" : "") + "</span></div></section>" +
+      '<div id="npph"></div><div id="npfm"></div></div><div class="npv" id="nppv"></div></div>');
+    npDraw();
+    if (POSTER === undefined || !POSTER) rpc("admin_poster").then(function (p) { POSTER = p || null; npDraw("pv") }, function (e) {
+      POSTER = /admin_poster|PGRST202|Could not find/.test((e.code || "") + " " + (e.message || "")) ? null : POSTER; npDraw("pv");
+      if (POSTER !== null) toast(errText(e));
+    });
+  }
+  function npAddFiles(files) {
+    var list = Array.prototype.filter.call(files || [], function (f) { return /^image\//.test(f.type) }).slice(0, 10 - NP.photos.length);
+    if (!list.length) return;
+    Promise.all(list.map(nRead)).then(function (a) { a.forEach(function (d) { if (d && NP.photos.length < 10) NP.photos.push(d) }); npDraw() });
+  }
+  function npParse() {
+    var o = parseTg(NP.text), n = 0, keep = NP.photos;
+    var text = NP.text; npReset(NP); NP.text = text; NP.photos = keep;
+    ["deal", "type", "city", "dist", "addr", "rooms", "area", "land", "floor", "floors", "price", "cur", "repair", "phone", "name", "note"].forEach(function (k) {
+      if (o[k]) { NP[k] = o[k]; NP.auto[k] = 1; if (k !== "cur" && k !== "deal" && k !== "city") n++ }
+    });
+    if (o.am && o.am.length) { var al = nam(NP.type || "Kvartira", NP.deal); NP.am = o.am.filter(function (a) { return al.indexOf(a) > -1 }); n += NP.am.length ? 1 : 0 }
+    if (NP.dist && (NCITY[NP.city] || []).indexOf(NP.dist) < 0) NP.dist = "";
+    NP.filled = n;
+    var fl = $("#npfill"); if (fl) fl.innerHTML = n ? ic("check", 18) + " " + n + " ta maydon to'ldirildi — tekshirib chiqing" : '<span style="color:var(--tx2);font-weight:500">Matndan hech narsa topilmadi — qo\'lda to\'ldiring</span>';
+    npDraw();
+  }
+  function npPublish() {
+    var miss = npMissing();
+    if (miss.length) { NP.err = "To'ldiring: " + miss.join(", ") + "."; npDraw("pv"); return }
+    if (!POSTER || NP.busy) return;
+    var p = npMk(), ph = NP.photos.slice(), stamp = Date.now().toString(36), done = [], owner = POSTER.id;
+    NP.err = ""; NP.busy = "Rasmlar yuklanmoqda… 0/" + ph.length; npDraw("pv");
+    ph.reduce(function (acc, d, i) {
+      return acc.then(function () { return upListingPhoto(owner, d, stamp + "-" + i + ".jpg").then(function (u) { done.push(u); NP.busy = "Rasmlar yuklanmoqda… " + done.length + "/" + ph.length; npDraw("pv") }) });
+    }, Promise.resolve()).then(function () {
+      p.images = done; p.image = done[0]; NP.busy = "Joylanmoqda…"; npDraw("pv");
+      return rpc("admin_post_listing", { p: p });
+    }).then(function (id) {
+      POSTER.active = (POSTER.active || 0) + 1;
+      npReset(NP); npDraw(); var fl = $("#npfill"); if (fl) fl.innerHTML = ""; var tg = $("#nptg"); if (tg) tg.value = "";
+      toast("E'lon joylandi (#" + id + "). Ilovada darhol ko'rinadi.");
+      window.scrollTo(0, 0);
+    }).catch(function (e) {
+      delFiles(done);
+      NP.busy = false;
+      var c = (e && e.code) || "", m = c + " " + ((e && e.message) || "");
+      NP.err = /bad_phone/.test(m) ? "Telefon raqami 9 ta raqam bo'lishi kerak (masalan 90 123 45 67)."
+        : /no_poster/.test(m) ? "Kaleet Group hisobi bazaga ulanmagan (app_update_21.sql)."
+        : /upload_failed/.test(m) ? "Rasm yuklanmadi. Bazada app_update_21.sql ishga tushirilganini tekshiring."
+        : /bad_image_url|photos_required/.test(m) ? "Rasmlar yuklanmadi. Qayta urinib ko'ring."
+        : /admin_post_listing|PGRST202|Could not find/.test(m) ? "Bazada app_update_21.sql hali ishga tushirilmagan."
+        : errText(e);
+      npDraw("pv");
+    });
+  }
+  /* hodisalar: faqat #/post sahifasida */
+  root.addEventListener("click", function (e) {
+    if (route().name !== "post") return;
+    var b = e.target.closest("button"); if (!b) return; var d = b.dataset;
+    if (b.id === "npparse") { NP.text = $("#nptg").value; npParse(); return }
+    if (b.id === "nppub") { npPublish(); return }
+    if (d.npdeal) { NP.deal = d.npdeal; npDraw(); return }
+    if (d.npcur) { NP.cur = d.npcur; npDraw(); return }
+    if (d.npty) { NP.type = d.npty; delete NP.auto.type; var al = nam(NP.type, NP.deal); NP.am = NP.am.filter(function (a) { return al.indexOf(a) > -1 }); if (nrp(NP.type).indexOf(NP.repair) < 0) NP.repair = ""; npDraw(); return }
+    if (d.npam) { var i = NP.am.indexOf(d.npam); if (i > -1) NP.am.splice(i, 1); else NP.am.push(d.npam); b.classList.toggle("on"); npDraw("pv"); return }
+    if (d.nprm != null) { e.preventDefault(); NP.photos.splice(+d.nprm, 1); npDraw(); return }
+  });
+  root.addEventListener("input", function (e) {
+    if (route().name !== "post") return;
+    var el = e.target;
+    if (el.id === "nptg") { NP.text = el.value; return }
+    var k = el.dataset && el.dataset.np; if (!k) return;
+    var v = el.value;
+    if (k === "phone") { var dg = v.replace(/\D/g, ""); if (dg.length > 9 && dg.indexOf("998") === 0) dg = dg.slice(3); v = dg.slice(0, 9) }
+    if (k === "price") { v = v.replace(/\D/g, "").replace(/^0+/, ""); v = v ? grp(+v) : ""; el.value = v }
+    if (/^(area|land|ceil)$/.test(k)) { v = v.replace(/[^\d.,]/g, "").replace(".", ","); el.value = v }
+    if (/^(floor|floors)$/.test(k)) { v = v.replace(/\D/g, "").slice(0, 2); el.value = v }
+    NP[k] = v; delete NP.auto[k]; el.classList.remove("ok-f");
+    if (k === "note") { var cn = $("#npcn"); if (cn) cn.textContent = v.length + "/500" }
+    if (k === "city") { NP.dist = ""; npDraw(); return }
+    npDraw("pv");
+  });
+  root.addEventListener("change", function (e) {
+    if (route().name !== "post") return;
+    if (e.target.id === "npfile") { npAddFiles(e.target.files); e.target.value = ""; return }
+    var k = e.target.dataset && e.target.dataset.np; if (k && e.target.tagName === "SELECT") { NP[k] = e.target.value; delete NP.auto[k]; e.target.classList.remove("ok-f"); if (k === "city") NP.dist = ""; npDraw(k === "city" ? undefined : "pv") }
+  });
+  var npDrag = -1;
+  root.addEventListener("dragstart", function (e) { var t = e.target.closest && e.target.closest("[data-npi]"); if (t) { npDrag = +t.dataset.npi; e.dataTransfer.effectAllowed = "move" } });
+  root.addEventListener("dragover", function (e) {
+    if (route().name !== "post") return;
+    if (npDrag > -1 && e.target.closest("[data-npi]") || e.target.closest("#npdrop")) { e.preventDefault(); var dz = $("#npdrop"); if (dz && npDrag < 0) dz.classList.add("on") }
+  });
+  root.addEventListener("dragleave", function (e) { var dz = $("#npdrop"); if (dz && e.target === dz) dz.classList.remove("on") });
+  root.addEventListener("drop", function (e) {
+    if (route().name !== "post") return;
+    var t = e.target.closest("[data-npi]");
+    if (npDrag > -1) { e.preventDefault(); if (t) { var to = +t.dataset.npi, it = NP.photos.splice(npDrag, 1)[0]; NP.photos.splice(to, 0, it); npDraw() } npDrag = -1; return }
+    if (e.target.closest("#npdrop")) { e.preventDefault(); npAddFiles(e.dataTransfer.files) }
+  });
+  root.addEventListener("dragend", function () { npDrag = -1 });
+  document.addEventListener("paste", function (e) {
+    if (route().name !== "post" || !e.clipboardData) return;
+    var fs = Array.prototype.map.call(e.clipboardData.items || [], function (it) { return it.kind === "file" ? it.getAsFile() : null }).filter(Boolean);
+    if (fs.length) { e.preventDefault(); npAddFiles(fs) }
+  });
+
+
   /* ---------- marshrutlash ---------- */
   function route() {
     var h = location.hash.replace(/^#/, "") || "/", q = h.split("?"), path = q[0], params = {};
@@ -1227,6 +1645,7 @@
     if (path === "/revenue") return { name: "revenue", params: params };
     if (path === "/roadmap") return { name: "roadmap", params: params };
     if (path === "/ads") return { name: "ads", params: params };
+    if (path === "/post") return { name: "post", params: params };
     return { name: "stats", params: params };
   }
   function render() {
@@ -1244,7 +1663,7 @@
     }
     if (r.name === "login") { location.hash = "#/"; return }
     window.scrollTo(0, 0);
-    ({ stats: statsPage, users: usersPage, listings: listingsPage, reports: reportsPage, admins: adminsPage, revenue: revenuePage, roadmap: roadmapPage, ads: adsPage }[r.name] || function () { userPage(r.id) })();
+    ({ stats: statsPage, users: usersPage, listings: listingsPage, reports: reportsPage, admins: adminsPage, revenue: revenuePage, roadmap: roadmapPage, ads: adsPage, post: postPage }[r.name] || function () { userPage(r.id) })();
   }
   window.addEventListener("hashchange", render);
   render();
