@@ -7,7 +7,9 @@
       "namespace": "android_app",
       "package_name": "uz.kaleet.app",
       "sha256_cert_fingerprints": [
-        "6D:83:ED:0E:EA:8B:CF:CE:21:4A:09:C6:17:8F:41:AE:10:21:AB:40:70:58:90:E3:57:CA:62:01:52:92:15:88"
+        "6D:83:ED:0E:EA:8B:CF:CE:21:4A:09:C6:17:8F:41:AE:10:21:AB:40:70:58:90:E3:57:CA:62:01:52:92:15:88",
+        "91:11:0E:67:CF:2A:7D:38:F6:2D:93:91:4E:54:F9:D7:0E:6B:36:9C:CA:4C:EB:92:82:B5:93:7D:E5:39:A7:7B",
+        "6C:8B:9F:58:8E:60:66:40:17:72:40:DE:E3:62:44:B5:58:E5:2E:EA:C6:74:AB:11:DB:00:54:7F:2D:AF:ED:C5"
       ]
     }
   }
