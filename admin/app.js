@@ -91,7 +91,7 @@
   var LST = { active: ["Faol", "ok"], pending: ["Moderatsiyada", "warn"], rejected: ["Rad etilgan", "bad"], archived: ["Arxivda", "mut"] };
   var RST = { "new": ["Yangi", "warn"], in_progress: ["Ko'rib chiqilmoqda", "acc"], resolved: ["Hal qilingan", "ok"], dismissed: ["Asossiz", "mut"] };
   var ACT = {
-    product_grant: "Paket/tarif berildi",
+    product_grant: "Paket/tarif berildi", role_changed: "Foydalanuvchi turi o'zgartirildi",
     user_blocked: "Bloklandi", user_unblocked: "Blokdan chiqarildi", user_warned: "Ogohlantirish berildi", note_added: "Izoh qo'shildi",
     listing_active: "E'lon faollashtirildi", listing_rejected: "E'lon rad etildi", listing_archived: "E'lon arxivlandi", listing_pending: "E'lon moderatsiyaga qaytarildi",
     report_resolved: "Shikoyat hal qilindi", report_dismissed: "Shikoyat asossiz deb topildi", report_in_progress: "Shikoyat ko'rib chiqilmoqda", report_new: "Shikoyat qayta ochildi",
@@ -477,6 +477,26 @@
       box.innerHTML = h;
     }).catch(function (e) { var bx = $("#ubill"); if (bx) bx.innerHTML = '<h2>To\'lovlar va tariflar</h2><div class="mut">' + esc(errText(e)) + "<br><small>Supabase'da app_update_24.sql ishga tushirilganini tekshiring.</small></div>" });
   }
+  /* Foydalanuvchi turini o'zgartirish (Mulk egasi / Rieltor / Xaridor) — «Egasidan/Rieltor» belgisi shunga qaraydi */
+  function roleDlg(uid, cur) {
+    var d = document.createElement("div"); d.className = "dlg";
+    d.innerHTML = '<div class="in" role="dialog" aria-modal="true" aria-labelledby="rl-t" style="max-width:420px"><h2 id="rl-t">Foydalanuvchi turi</h2><p>E\'lonlaridagi «Egasidan» yoki «Rieltor» belgisi va filtr shunga qarab o\'zgaradi.</p>' +
+      [["owner", "Mulk egasi", "E'lonlarida «Egasidan» belgisi"], ["realtor", "Rieltor", "E'lonlarida «Rieltor» belgisi"], ["buyer", "Xaridor", "Belgi chiqmaydi"]].map(function (x) {
+        return '<label class="li" style="cursor:pointer;gap:12px"><input type="radio" name="rl" value="' + x[0] + '"' + (cur === x[0] ? " checked" : "") + ' style="width:18px;height:18px;accent-color:var(--acc)"><span style="flex:1"><b>' + x[1] + "</b><small>" + x[2] + "</small></span></label>" }).join("") +
+      '<div class="acts"><button class="btn soft" type="button" data-x="0">Bekor qilish</button><button class="btn pri" type="button" data-x="1">Saqlash</button></div></div>';
+    document.body.appendChild(d);
+    d.addEventListener("click", function (e) {
+      if (e.target === d) return d.remove();
+      var x = e.target.closest("[data-x]"); if (!x) return;
+      if (x.dataset.x === "0") return d.remove();
+      var v = (d.querySelector('input[name="rl"]:checked') || {}).value; if (!v || v === cur) return d.remove();
+      x.disabled = true;
+      rpc("admin_set_user_role", { p_user: uid, p_role: v }).then(function () {
+        d.remove(); toast("Turi o'zgartirildi: " + (ROLE[v] || v));
+        if (DW) openListing(DW.id); else if (route().name === "user") userPage(uid); else if (route().name === "listings") loadListings();
+      }).catch(function (e) { x.disabled = false; showErr(e) });
+    });
+  }
   /* Telefon: «Ko'proq» menyusi */
   function moreSheet() {
     var dev = ME && ME.role === "developer", d = document.createElement("div"); d.className = "dlg msh";
@@ -530,7 +550,7 @@
       h += '<section class="prof">' + av("pa", u.id, u.name, u.email) + '<div style="flex:1 1 260px;min-width:0;display:flex;flex-direction:column;gap:8px"><h1>' +
         esc(u.name || "Ism kiritilmagan") + '</h1><span class="mut">' + esc(u.email || u.phone || "") + (u.provider ? " · " + esc(PROV[u.provider] || u.provider) + " orqali" : "") + "</span>" +
         '<div class="row" style="gap:8px">' + (u.blocked ? '<span class="b bad">Bloklangan</span>' : '<span class="b ok">Faol</span>') +
-        (u.role ? '<span class="b acc">' + esc(ROLE[u.role] || u.role) + "</span>" : "") + (dv.platform ? '<span class="b mut">' + esc(PLAT[dv.platform]) + "</span>" : "") +
+        '<button type="button" class="b acc" data-role="' + esc(u.role || "") + '" style="border:0;cursor:pointer">' + esc(ROLE[u.role] || "Turi belgilanmagan") + " " + ic("edit", 13) + "</button>" + (dv.platform ? '<span class="b mut">' + esc(PLAT[dv.platform]) + "</span>" : "") +
         (dv.lang ? '<span class="b mut">' + esc(LANGN[dv.lang]) + " tili</span>" : "") + "</div></div>" +
         '<div class="row"><button class="btn soft" type="button" data-act="pgrant">' + ic("plus", 18) + "Paket berish</button><button class=\"btn soft\" type=\"button\" data-act=\"grant\">" + ic("money", 18) + "Hamyonga qo'shish</button><button class=\"btn soft\" type=\"button\" data-act=\"warn\">" + ic("alert", 18) + "Ogohlantirish</button>" +
         '<button class="btn bad" type="button" data-act="block" data-v="' + (u.blocked ? 0 : 1) + '">' + ic("ban", 18) + (u.blocked ? "Blokdan chiqarish" : "Bloklash") + "</button>" +
@@ -545,7 +565,7 @@
         "<dt>ID</dt><dd class=\"mono\">" + esc(u.id) + "</dd>" +
         "<dt>Telefon</dt><dd>" + (u.phone ? "+998 " + esc(u.phone) + (u.phone_confirmed ? " · tasdiqlangan" : " · tasdiqlanmagan") : "—") + "</dd>" +
         "<dt>Email</dt><dd>" + esc(u.email || "—") + "</dd>" +
-        "<dt>Turi</dt><dd>" + esc(ROLE[u.role] || u.role || "—") + "</dd>" +
+        "<dt>Turi</dt><dd>" + esc(ROLE[u.role] || u.role || "—") + ' <button type="button" class="link" data-role="' + esc(u.role || "") + '" style="border:0;background:none;cursor:pointer;font:inherit">o\'zgartirish</button></dd>' +
         "<dt>Qiziqishlar</dt><dd>" + (ints.length ? esc(ints.join(", ")) : "—") + "</dd>" +
         "<dt>Ro'yxatdan o'tgan</dt><dd>" + dt(u.created_at) + "</dd>" +
         "<dt>Oxirgi kirish</dt><dd>" + dt(u.last_sign_in_at) + "</dd>" +
@@ -693,7 +713,7 @@
       (l.owner_id ? '<button class="btn bad" type="button" data-del="' + id + '" data-paid="' + (l.paid_at ? 1 : 0) + '">' + ic("trash", 18) + "O'chirish</button>" : "") + "</div>" +
       (l.moderation_note ? '<div class="dbox"><h4>Moderator izohi</h4><p>' + esc(l.moderation_note) + "</p></div>" : "") +
       (o ? '<div class="dbox"><h4>E\'lon egasi</h4><a class="downer" href="#/user/' + esc(o.id) + '">' + av("ua", o.id, o.name) + "<span><b>" + esc(o.name || "—") + "</b><small>" + esc((ROLEN[o.role] || "Turi belgilanmagan") + (o.listings != null ? " · " + o.listings + " ta e'lon" : "") + (o.created_at ? " · " + dOnly(o.created_at) + " dan" : "")) + "</small></span>" + ic("right", 18) + "</a>" +
-        '<div class="dkv">' + kv("Telefon", esc(kPhone({ owner_phone: o.phone }) || "—")) + (o.warnings != null ? kv("Ogohlantirish", o.warnings ? num(o.warnings) : "yo'q") + kv("Unga shikoyatlar", num(o.reports)) : "") + "</div></div>" : "") +
+        '<div class="dkv">' + kv("Turi", esc(ROLEN[o.role] || "belgilanmagan") + ' <button type="button" class="link" data-role="' + esc(o.role || "") + '" data-ruid="' + esc(o.id) + '" style="border:0;background:none;cursor:pointer;font:inherit;font-weight:500">o\'zgartirish</button>') + kv("Telefon", esc(kPhone({ owner_phone: o.phone }) || "—")) + (o.warnings != null ? kv("Ogohlantirish", o.warnings ? num(o.warnings) : "yo'q") + kv("Unga shikoyatlar", num(o.reports)) : "") + "</div></div>" : "") +
       '<div class="dbox"><h4>Statistika</h4><div class="dkv">' + kv("Joylangan", dt(l.created_at)) + (st ? kv("Ko'rishlar", num(st.views)) + kv("Qo'ng'iroqlar", num(st.calls)) + kv("Saqlaganlar", num(st.saved)) + kv("Shikoyatlar", num(st.reports)) : "") +
         kv("Reklama", [kOn(l.vip_until) && "VIP " + dOnly(l.vip_until) + " gacha", kOn(l.top_until) && "TOP " + dOnly(l.top_until) + " gacha", l.bumps_left ? "ko'tarish: " + l.bumps_left : ""].filter(Boolean).join(" · ") || "yo'q") + "</div></div>" +
       ((r.purchases || []).length ? '<div class="dbox"><h4>Xaridlar</h4>' + r.purchases.map(function (p) { return '<div class="dli"><span>' + esc(p.title) + "<small>" + esc((PMN[p.method] || p.method) + " · " + dt(p.created_at)) + "</small></span><b>" + (p.amount ? som(p.amount) : "sovg'a") + "</b></div>" }).join("") + "</div>" : "") +
@@ -1279,7 +1299,7 @@
       return;
     }
     if (e.target.closest('[data-act="rmadd"]')) { rmEdit(null); return }
-    var t = e.target.closest("[data-act],[data-per],[data-uf],[data-pg],[data-ls],[data-mod],[data-rs],[data-rep],[data-rm],[data-rev],[data-del],[data-rper],[data-open],[data-dwx],[data-promo],[data-dmore]"); if (!t) return;
+    var t = e.target.closest("[data-act],[data-per],[data-uf],[data-pg],[data-ls],[data-mod],[data-rs],[data-rep],[data-rm],[data-rev],[data-del],[data-rper],[data-open],[data-dwx],[data-promo],[data-dmore],[data-role]"); if (!t) return;
     var d = t.dataset, uid = d.uid || root.dataset.user;
     if (d.act === "theme") { save(TK, theme() === "dark" ? "light" : "dark"); applyTheme(); $$('[data-act="theme"]').forEach(function (b) { b.innerHTML = ic(theme() === "dark" ? "sun" : "moon") }); return }
     if (d.act === "pw") { var i = t.previousElementSibling; i.type = i.type === "password" ? "text" : "password"; t.setAttribute("aria-label", i.type === "password" ? "Parolni ko'rsatish" : "Parolni yashirish"); return }
@@ -1315,6 +1335,7 @@
     }
     if (d.act === "pgrant") { grantDlg(uid); return }
     if (d.act === "more") { moreSheet(); return }
+    if (d.role != null) { roleDlg(d.ruid || uid, d.role); return }
     if (d.dwx) { closeListing(); return }
     if (d.dmore && DW) { DW.el.classList.toggle("more"); var da = $(".dside .dacts", DW.el); if (da && DW.el.classList.contains("more")) da.scrollIntoView({ behavior: "smooth", block: "center" }); return }
     if (d.open) { openListing(d.open); return }
