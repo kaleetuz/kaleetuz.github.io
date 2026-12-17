@@ -344,7 +344,10 @@
       mini("Kunlik faol (DAU)", tracking ? num(s.dau) : "—") + mini("Oylik faol (MAU)", tracking ? num(s.mau) : "—") +
       mini("Yangi shikoyatlar", num(s.reports_new)) + mini("Bloklanganlar", num(s.users_blocked)) +
       (sold ? mini("Ilova orqali sotildi", num(sold.sold) + (sold.sold_7d ? ' <small style="color:var(--ok);font-size:12px">+' + num(sold.sold_7d) + " 7 kunda</small>" : "")) +
-        mini("Ijaraga berildi", num(sold.rented) + (sold.rented_7d ? ' <small style="color:var(--ok);font-size:12px">+' + num(sold.rented_7d) + " 7 kunda</small>" : "")) : "") + "</section>";
+        mini("Ijaraga berildi", num(sold.rented) + (sold.rented_7d ? ' <small style="color:var(--ok);font-size:12px">+' + num(sold.rented_7d) + " 7 kunda</small>" : "")) +
+        /* egasining javobi: xaridor/ijarachi Kaleet orqali topildimi (app_update_23) */
+        (sold.via_kaleet != null ? mini("Kaleet orqali topildi", num(sold.via_kaleet) + ((+sold.via_kaleet + +sold.via_other) ? ' <small style="color:var(--tx2);font-size:12px">' + Math.round(100 * sold.via_kaleet / (+sold.via_kaleet + +sold.via_other)) + "% javob berganlardan</small>" : "")) +
+          mini("Boshqa joydan topildi", num(sold.via_other)) : "") : "") + "</section>";
 
     var mx = 1; days.forEach(function (x) { mx = Math.max(mx, x.users, x.listings) });
     var every = days.length > 31 ? 7 : days.length > 14 ? 3 : 1;
