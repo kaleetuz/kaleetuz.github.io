@@ -1248,8 +1248,14 @@
   function pkey(s) { return lat(s).replace(/ (tumani|shahri)$/, "").replace(/g'/g, "g").replace(/o'/g, "o").replace(/'/g, "").replace(/[^a-z]/g, "").replace(/o/g, "a").replace(/x/g, "h").replace(/q/g, "k").replace(/yo/g, "e").replace(/ye/g, "e") }
   function pnum(s) { return parseFloat(String(s).replace(/\s/g, "").replace(",", ".")) || 0 }
   function grp(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, " ") }
+  /* Telegram reklamasi: kanal/obuna qatorlari, @havola, t.me, hashtag belgisi — e'lon mazmuni emas */
+  var PROMO = /(kanal|канал|obuna|подпис|reklama|реклама|batafsil|подробн|👉|➡️|⬇️)/i;
+  function tgBody(src) {
+    return String(src || "").split("\n").filter(function (l) { return !(PROMO.test(l) && /(@|t\.me|https?:|канал|kanal|obuna|подпис)/i.test(l)) && !/^\s*(?:👉|➡️)?\s*@[\w.]+\s*$/u.test(l) })
+      .map(function (l) { return l.replace(/https?:\/\/\S+|t\.me\/\S+|@[\w.]+/gu, " ").replace(/#([\p{L}\p{N}_\-]+)/gu, function (x, w) { return " " + w.replace(/_/g, " ") + " " }) }).join("\n");
+  }
   function parseTg(raw) {
-    var o = {}, src = String(raw || ""), t = lat(src), m;
+    var o = {}, src0 = String(raw || ""), src = tgBody(src0), t = lat(src), m;
     var tk = " " + pkey(src.replace(/\n/g, " ")) + " ";
     /* telefon (birinchisi) */
     var ph = /\+?\s*998[\s\-().]*(\d{2})[\s\-().]*(\d{3})[\s\-.]*(\d{2})[\s\-.]*(\d{2})(?!\d)/.exec(src) ||
@@ -1282,7 +1288,7 @@
     else if (/(yer maydon|uchastok|zemel|sotix|sotok|sotka)/.test(tx)) o.type = "Yer maydoni";
     /* xonalar, maydon, qavat */
     if ((m = /(\d{1,2})\s*-?\s*(xonali|xona|komnat|k\b|kh\b)/.exec(tx))) o.rooms = +m[1] >= 9 ? "9+" : String(+m[1]);
-    if ((m = /(\d{1,5}(?:[.,]\d{1,2})?)\s*(m2|m²|m\^2|kv\.?\s*m|kvm|kv\b|metr|m\b)/.exec(tx))) o.area = String(pnum(m[1])).replace(".", ",");
+    if ((m = /(\d{1,5}(?:[.,]\d{1,2})?)\s*(m2|m²|m\^2|kv\.?\s*m|kvm|kvadrat|kv\b|metr|m\b)/.exec(tx))) o.area = String(pnum(m[1])).replace(".", ",");
     if ((m = /(\d{1,4}(?:[.,]\d{1,2})?)\s*(sotix|sotok|sotka|sot\b)/.exec(tx))) o.land = String(pnum(m[1])).replace(".", ",");
     if ((m = /(?:^|[^\d\/])(\d)\s*\/\s*(\d{1,2})\s*\/\s*(\d{1,2})(?![\d\/])/.exec(tx)) && +m[2] <= +m[3]) { if (!o.rooms) o.rooms = m[1]; o.floor = String(+m[2]); o.floors = String(+m[3]) }
     else if ((m = /(\d{1,2})\s*\/\s*(\d{1,2})(?!\d)/.exec(tx)) && +m[1] <= +m[2] && +m[2] <= 60) { o.floor = String(+m[1]); o.floors = String(+m[2]) }
@@ -1293,11 +1299,15 @@
     }
     /* narx */
     var cur = null, val = 0;
-    if ((m = /(\d[\d .,]{0,14}?)\s*(mln|million|mlrd)\s*(so'm|som|sum|сум)?/.exec(tx))) { val = pnum(m[1]) * (/mlrd/.test(m[2]) ? 1e9 : 1e6); cur = "so'm" }
+    if ((m = /\$\s*(\d[\d .,]*\d|\d)\s*(k\b|ming)?/.exec(tx)) || (m = /(\d[\d .,]*\d|\d)\s*(k\b|ming)?\s*(\$|usd|dollar|u\.?\s?e\.?|y\.?\s?e\.?|ye\b)/.exec(tx))) {
+      /* so'm va $ ikkalasi yozilgan bo'lsa — $ aniqroq ("1.088 mln (89.500 $)") */
+      val = pnum(String(m[1]).replace(/[.,](?=\d{3}\b)/g, "")) * (m[2] && /k|ming/.test(m[2]) ? 1000 : 1); cur = "$";
+    } else if ((m = /(\d[\d .,]{0,14}?)\s*(mln|million|mlrd)\s*(so'm|som|sum|сум)?/.exec(tx))) { val = pnum(m[1]) * (/mlrd/.test(m[2]) ? 1e9 : 1e6); cur = "so'm" }
     else if ((m = /\$\s*(\d[\d .,]*\d|\d)\s*(k\b|ming)?/.exec(tx)) || (m = /(\d[\d .,]*\d|\d)\s*(k\b|ming)?\s*(\$|usd|dollar|u\.?\s?e\.?|y\.?\s?e\.?|ye\b)/.exec(tx))) {
       val = pnum(String(m[1]).replace(/[.,](?=\d{3}\b)/g, "")) * (m[2] && /k|ming/.test(m[2]) ? 1000 : 1); cur = "$";
     } else if ((m = /(\d[\d .,]*\d)\s*(so'm|som\b|sum\b)/.exec(tx))) { val = pnum(String(m[1]).replace(/[.,](?=\d{3}\b)/g, "")); cur = "so'm" }
     if (cur && val > 0) { o.price = grp(val); o.cur = cur }
+    if (/ipotek|ипотек/i.test(src)) o.ipoteka = true;
     /* remont */
     if (/(evro|yevro|dizayn|dizain)/.test(tx)) o.repair = "Yevroremont";
     else if (/(korobka|chernov|bez otdelk)/.test(tx)) o.repair = "Korobka";
@@ -1320,13 +1330,16 @@
       if (r[0] === "Toshkent viloyati") { if (!regHit && /(toshkent|tashkent)\w*\s*(vil|obl)/.test(tx)) regHit = r[0]; return }
       if (!regHit && r[0] !== "Toshkent shahri" && (tk.indexOf(pkey(r[0].replace(/ viloyati$/, ""))) > -1 || tk.indexOf(pkey(r[1].replace(/ обл\.?$|^г\. /, "")).slice(0, 6)) > -1)) regHit = r[0] });
     var order = NREG.slice().sort(function (a, b) { return (b[0] === regHit) - (a[0] === regHit) || (b[0] === "Toshkent shahri") - (a[0] === "Toshkent shahri") });
-    order.some(function (r) {
-      return r[2].some(function (d) {
-        var k = pkey(d); if (k.length < 4 || d === "Toshkent tumani" && !/(toshkent|tashkent)\w*\s*(tuman|rayon)/.test(tx)) return false;
-        if (tk.indexOf(k.slice(0, Math.max(5, k.length - 1))) > -1) { o.city = r[0]; o.dist = d; return true }
-        return false;
+    /* matnda eng birinchi tilga olingan tuman (bir nechta bo'lsa) */
+    var best = null;
+    order.forEach(function (r, ri) {
+      r[2].forEach(function (d) {
+        var k = pkey(d); if (k.length < 4 || d === "Toshkent tumani" && !/(toshkent|tashkent)\w*\s*(tuman|rayon)/.test(tx)) return;
+        var at = tk.indexOf(k.slice(0, Math.max(5, k.length - 1)));
+        if (at > -1 && (!best || at < best.at || at === best.at && ri < best.ri)) best = { at: at, ri: ri, c: r[0], d: d };
       });
     });
+    if (best) { o.city = best.c; o.dist = best.d }
     if (!o.city && regHit) o.city = regHit;
     if (!o.city && /toshkent|tashkent/.test(tx)) o.city = "Toshkent shahri";
     /* mo'ljal */
@@ -1345,11 +1358,12 @@
       });
     }
     /* izoh: telefon, havola, @kanal va emojilarsiz asl matn */
-    o.note = src.replace(/(?:\+?\s*998)?[\s\-().]*\d{2}[\s\-().]*\d{3}[\s\-.]*\d{2}[\s\-.]*\d{2}(?!\d)/g, "")
-      .replace(/https?:\/\/\S+|t\.me\/\S+|@\w+|#\w+/g, "")
+    o.note = src0.split("\n").filter(function (l) { return !/^\s*(#[\p{L}\p{N}_\-]+[\s,]*)+[\p{L}\p{N}\/\s-]{0,12}$/u.test(l) }).join("\n");
+    o.note = tgBody(o.note).replace(/(?:\+?\s*998)?[\s\-().]*\d{2}[\s\-().]*\d{3}[\s\-.]*\d{2}[\s\-.]*\d{2}(?!\d)/g, "")
+      .replace(/https?:\/\/\S+|t\.me\/\S+|@[\w.]+/gu, "")
       .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}]/gu, "")
       .split("\n").map(function (l) { return l.replace(/\s{2,}/g, " ").trim() })
-      .filter(function (l) { return l && l !== o.name && !/^(tel|тел|телефон|murojaat|мурожаат|aloqa|связь|контакт|kontakt)\W*$/i.test(l) && !/(kanal|канал|obuna|подпис|reklama|реклама|batafsil|подробн)/i.test(l) && !/^[\s:,.\-–—|]*$/.test(l) })
+      .filter(function (l) { return l && l !== o.name && !/^(tel|тел|телефон|murojaat|мурожаат|aloqa|связь|контакт|kontakt)[\s:.\-]*([\p{L}'‘’ʻ]+(\s+[\p{L}'‘’ʻ]+)?)?$/iu.test(l) && !/(kanal|канал|obuna|подпис|reklama|реклама|batafsil|подробн)/i.test(l) && !/^[\s:,.\-–—|]*$/.test(l) })
       .join("\n").slice(0, 500);
     return o;
   }
