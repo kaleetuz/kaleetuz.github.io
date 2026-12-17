@@ -110,6 +110,8 @@
     moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/>',
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
     search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+    x: '<path d="M6 6l12 12M18 6 6 18"/>', arch: '<rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4"/>',
+    phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>', more: '<path d="M4 6h16M4 12h16M4 18h16"/>',
     left: '<path d="m15 6-6 6 6 6"/>', right: '<path d="m9 6 6 6-6 6"/>',
     eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
     photo: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-8 8"/>',
@@ -297,7 +299,11 @@
       '<div class="me">' + av("av", "", ME && (ME.name || ME.login)) + '<span class="who"><b>' + esc(ME && (ME.name || ME.login) || "") +
       "</b><small>" + (dev ? "Dasturchi" : "Moderator") + "</small></span>" +
       '<button class="ib ghost" type="button" data-act="logout" aria-label="Chiqish">' + ic("out") + "</button></div>" +
-      '</aside><main id="main">' + body + "</main></div>";
+      '</aside><main id="main">' + body + "</main>" +
+      /* telefon: pastki menyu (E'lon qo'shish, Roadmap, Adminlar telefonda yo'q) */
+      '<nav class="mnav" aria-label="Menyu">' + [["stats", "#/", "stats", "Statistika"], ["listings", "#/listings", "home", "E'lonlar", (NAVC.pending || 0) + (NAVC.review || 0)], ["reports", "#/reports", "flag", "Shikoyat", NAVC.reports], ["users", "#/users", "users", "Odamlar"]].map(function (x) {
+        return '<a href="' + x[1] + '" class="' + (active === x[0] || active === "user" && x[0] === "users" ? "on" : "") + '">' + ic(x[2], 22) + (x[4] ? '<i class="cnt">' + num(x[4]) + "</i>" : "") + "<span>" + x[3] + "</span></a>" }).join("") +
+      '<button type="button" data-act="more" class="' + (["revenue", "ads"].indexOf(active) > -1 ? "on" : "") + '">' + ic("more", 22) + "<span>Ko'proq</span></button></nav></div>";
   }
   function reloadBtn() { return '<button class="ib" type="button" data-act="reload" aria-label="Yangilash" title="Yangilash">' + ic("refresh") + "</button>" }
   function header(title, sub, extra) {
@@ -472,14 +478,28 @@
       box.innerHTML = h;
     }).catch(function (e) { var bx = $("#ubill"); if (bx) bx.innerHTML = '<h2>To\'lovlar va tariflar</h2><div class="mut">' + esc(errText(e)) + "<br><small>Supabase'da app_update_24.sql ishga tushirilganini tekshiring.</small></div>" });
   }
+  /* Telefon: «Ko'proq» menyusi */
+  function moreSheet() {
+    var dev = ME && ME.role === "developer", d = document.createElement("div"); d.className = "dlg msh";
+    d.innerHTML = '<div class="in" role="dialog" aria-modal="true" aria-label="Ko\'proq">' +
+      '<a href="#/revenue">' + ic("money", 22) + "Daromad</a>" + (dev ? '<a href="#/ads">' + ic("ads", 22) + "Reklama</a>" : "") +
+      '<button type="button" data-m="theme">' + ic(theme() === "dark" ? "sun" : "moon", 22) + (theme() === "dark" ? "Kunduzgi rejim" : "Tungi rejim") + "</button>" +
+      '<button type="button" data-m="out" class="red">' + ic("out", 22) + "Chiqish</button></div>";
+    document.body.appendChild(d);
+    d.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-m],a"); if (e.target !== d && !b) return; d.remove(); if (!b) return;
+      if (b.dataset.m === "theme") { save(TK, theme() === "dark" ? "light" : "dark"); applyTheme(); render() }
+      else if (b.dataset.m === "out") signOut(false)
+    });
+  }
   /* Paket / tarif berish oynasi */
-  function grantDlg(uid) {
+  function grantDlg(uid, preL) {
     var ls = (UBILL && UBILL.listings) || [], sel = null;
     var d = document.createElement("div"); d.className = "dlg";
     d.innerHTML = '<div class="in" role="dialog" aria-modal="true" aria-labelledby="pg-t" style="max-width:520px;max-height:90vh;overflow:auto"><h2 id="pg-t">Paket berish</h2><p>Foydalanuvchiga pulsiz beriladi. Xaridlar tarixida «sovg\'a» deb ko\'rinadi, daromadga qo\'shilmaydi.</p>' +
       PCAT.map(function (g) { return '<h3 style="margin:14px 0 6px;font-size:13px;color:var(--tx2);font-weight:600">' + esc(g[0]) + "</h3>" + g[1].map(function (p) {
         return '<label class="li" style="cursor:pointer;gap:12px"><input type="radio" name="pc" value="' + p[0] + '" style="width:18px;height:18px;accent-color:var(--acc)"><span style="flex:1;min-width:0"><b>' + esc(p[1]) + "</b><small>" + esc(p[2]) + '</small></span><span class="mut" style="font-size:13px">' + num(p[3]) + "</span></label>" }).join("") }).join("") +
-      '<label class="field" id="pgl" style="margin-top:14px;display:none">Qaysi e\'longa<select>' + (ls.length ? ls.map(function (l) { return '<option value="' + l.id + '">' + esc("№ " + l.id + " · " + l.title + (l.status === "pending" ? " (moderatsiyada)" : "")) + "</option>" }).join("") : '<option value="">Faol e\'lon yo\'q</option>') + "</select></label>" +
+      '<label class="field" id="pgl" style="margin-top:14px;display:none">Qaysi e\'longa<select>' + (ls.length ? ls.map(function (l) { return '<option value="' + l.id + '"' + (preL == l.id ? " selected" : "") + '>' + esc("№ " + l.id + " · " + l.title + (l.status === "pending" ? " (moderatsiyada)" : "")) + "</option>" }).join("") : '<option value="">Faol e\'lon yo\'q</option>') + "</select></label>" +
       '<label class="field" style="margin-top:12px">Izoh (faqat adminlarga)<textarea maxlength="200" placeholder="Masalan: aksiya, kompensatsiya"></textarea></label>' +
       '<div class="acts"><button class="btn soft" type="button" data-x="0">Bekor qilish</button><button class="btn pri" type="button" data-x="1" disabled>Berish</button></div></div>';
     document.body.appendChild(d);
@@ -592,12 +612,101 @@
       }).join("");
       var cs = $("#lcity"); if (cs.options.length <= 1) (r.cities || []).sort().forEach(function (x) { var o = document.createElement("option"); o.textContent = x; o.value = x; if (x === LQ.city) o.selected = true; cs.appendChild(o) });
       var rows = r.rows || [];
-      $("#lg").innerHTML = rows.length ? '<div class="lgrid">' + rows.map(listingCard).join("") + "</div>" +
+      LROWS = {}; rows.forEach(function (l) { LROWS[l.id] = l });
+      $("#lg").innerHTML = rows.length ? '<div class="kgrid">' + rows.map(kCard).join("") + "</div>" +
         (r.total > LPS ? '<section class="card flush" style="margin-top:16px">' + pager(LQ.page, LPS, r.total, "l") + "</section>" : "")
         : '<div class="card empty">' + (LQ.s === "pending" ? "Moderatsiya kutayotgan e'lon yo'q" : LQ.s === "review" ? "Tekshirilmagan pullik e'lon yo'q" : "Mos e'lon topilmadi") + "</div>";
     }).catch(showErr);
   }
   function som(n) { return num(n) + " so'm" }
+
+  /* ---------- E'lon: ilovadagi kartochka va ochilgan sahifa ---------- */
+  var LROWS = {}, DW = null;
+  var KI = { top: '<path d="M5 21V4h11l-2 4 2 4H5"/>', vip: '<path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/>' };
+  function kic(n) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + KI[n] + "</svg>" }
+  function kOn(t) { return t && Date.parse(t) > Date.now() }
+  function kAgo(s) { if (!s) return ""; var d = Math.floor((Date.now() - Date.parse(s)) / 864e5); return d <= 0 ? "bugun" : d === 1 ? "kecha" : d < 7 ? d + " kun oldin" : dOnly(s) }
+  function kPrice(l) { return esc(l.price) + (l.deal === "rent" ? '<small> / oy</small>' : "") }
+  function kRole(r) { return r === "owner" ? '<span class="srt o">Egasidan</span> · ' : r === "realtor" ? '<span class="srt">Rieltor</span> · ' : "" }
+  function kImgs(l) { var a = (l.images || []).filter(function (u) { return /^(https:\/\/|data:image\/)/.test(u) }); if (!a.length && l.image) a = [l.image]; return a }
+  function kPhone(l) { var p = String(l.contact_phone || l.owner_phone || "").replace(/\D/g, "").replace(/^998/, ""); return p.length === 9 ? "+998 " + p.slice(0, 2) + " " + p.slice(2, 5) + " " + p.slice(5, 7) + " " + p.slice(7) : p ? "+" + p : "" }
+  function kBadges(l) { return (kOn(l.vip_until) ? '<i class="v">' + kic("vip") + "VIP</i>" : "") + (kOn(l.top_until) ? '<i class="t">' + kic("top") + "TOP</i>" : "") }
+  function kActs(l, big) {
+    var a = "", paid = !!l.paid_at, id = l.id, sz = big ? "" : " sm";
+    if (l.review_needed) a += '<button class="btn pri' + sz + '" type="button" data-rev="' + id + '">' + ic("check", 18) + "Ko'rib chiqildi</button>";
+    if (l.status === "pending") a += '<button class="btn bad' + sz + '" type="button" data-mod="rejected" data-id="' + id + '">' + ic("x", 18) + 'Rad etish</button><button class="btn okb' + sz + '" type="button" data-mod="active" data-id="' + id + '">' + ic("check", 18) + "Tasdiqlash</button>";
+    else if (l.status === "active") a += (big ? "" : '<button class="btn soft' + sz + '" type="button" data-open="' + id + '">' + ic("eye", 18) + "Ochish</button>") +
+      (paid ? "" : '<button class="btn soft' + sz + '" type="button" data-mod="archived" data-id="' + id + '">' + ic("arch", 18) + "Arxiv</button>") +
+      (paid ? "" : '<button class="btn bad' + sz + '" type="button" data-mod="rejected" data-id="' + id + '">' + ic("x", 18) + "Rad etish</button>");
+    else if (l.status === "rejected" || l.status === "archived") a += (big ? "" : '<button class="btn soft' + sz + '" type="button" data-open="' + id + '">' + ic("eye", 18) + "Ochish</button>") + '<button class="btn okb' + sz + '" type="button" data-mod="active" data-id="' + id + '">' + ic("check", 18) + (l.status === "rejected" ? "Qayta faollashtirish" : "Faollashtirish") + "</button>";
+    return a;
+  }
+  function kStrip(l) {
+    var t = '<span class="no">№ ' + l.id + "</span>" + badge(LST, l.status) + (l.deal === "rent" ? '<span class="b acc">Ijara</span>' : "") +
+      (l.closed_reason ? '<span class="b ok">' + (l.closed_reason === "rented" ? "Ijaraga berildi" : "Sotildi") + "</span>" : "") +
+      (l.edited_at && (l.status === "pending" || l.review_needed) ? '<span class="b acc">Tahrirlangan</span>' : "") +
+      (l.review_needed && !l.edited_at ? '<span class="b warn">To\'lov bilan faollashgan</span>' : l.paid_at && !l.review_needed ? '<span class="b acc">Pullik</span>' : "") +
+      (l.dups && l.dups.length ? '<span class="b warn" title="Bir xil telefon yoki egasi">O\'xshash: ' + l.dups.map(function (x) { return "№ " + x }).join(", ") + "</span>" : "");
+    var ph = kPhone(l);
+    return '<div class="kstrip">' + t + '<span style="flex:1"></span>' + (ph ? '<a class="kph" href="tel:' + esc(ph.replace(/ /g, "")) + '">' + ic("phone", 14) + esc(ph) + "</a>" : "") + "</div>" +
+      (l.moderation_note ? '<div class="kmn">' + esc(l.moderation_note) + "</div>" : "");
+  }
+  function kCard(l) {
+    var im = kImgs(l), n = im.length;
+    return '<div class="kitem"><article class="card' + (kOn(l.vip_until) ? " vip" : "") + '" data-open="' + l.id + '"><div class="pic"' + (im[0] ? ' style="background-image:url(\'' + esc(im[0]) + '\')"' : "") + ">" +
+      (im[0] ? "" : ic("photo", 44)) + '<span class="pbd">' + kBadges(l) + "</span>" + (n > 1 ? '<span class="pcnt">' + n + " rasm</span>" : "") + "</div>" +
+      '<div class="info"><div class="top"><div class="price">' + kPrice(l) + '</div><div class="when">' + kRole(l.owner_role) + kAgo(l.bumped_at && Date.parse(l.bumped_at) > Date.parse(l.created_at) ? l.bumped_at : l.created_at) + "</div></div>" +
+      '<div class="name">' + esc(l.title) + '</div><div class="meta">' + esc([l.address, l.city].filter(Boolean).join(", ")) + "</div>" + (l.details ? '<div class="meta">' + esc(l.details) + "</div>" : "") + "</div></article>" +
+      kStrip(l) + '<div class="kacts">' + kActs(l) + "</div></div>";
+  }
+  /* Ochilgan e'lon: chapda ilovadagi sahifa, o'ngda (telefonda pastda) admin ma'lumotlari */
+  var ROLEN = { owner: "Mulk egasi", realtor: "Rieltor", buyer: "Xaridor" };
+  function openListing(id) {
+    closeListing();
+    var d = document.createElement("div"); d.className = "dw"; d.innerHTML = '<div class="dwb" data-dwx="1"></div><div class="dwp" role="dialog" aria-modal="true" aria-label="E\'lon № ' + id + '"><div class="loading">Yuklanmoqda…</div></div>';
+    document.body.appendChild(d); DW = { el: d, id: id }; document.body.classList.add("dwon");
+    requestAnimationFrame(function () { d.classList.add("open") });
+    rpc("admin_listing", { p_id: +id }).then(function (r) { if (DW && DW.id == id) renderListing(r) }).catch(function (e) {
+      var row = LROWS[id]; if (row && DW && DW.id == id) renderListing({ listing: row, owner: row.owner_id ? { id: row.owner_id, name: row.owner_name, role: row.owner_role, phone: row.owner_phone } : null, stats: null, purchases: row.purchases || [], log: [], _old: true });
+      else if (DW) $(".dwp", DW.el).innerHTML = '<div class="card empty">' + esc(errText(e)) + "</div>";
+    });
+  }
+  function closeListing() { if (!DW) return; var d = DW.el; DW = null; document.body.classList.remove("dwon"); d.classList.remove("open"); setTimeout(function () { d.remove() }, 220) }
+  function renderListing(r) {
+    var l = r.listing || {}, o = r.owner, st = r.stats, im = kImgs(l), id = l.id;
+    var rows = [["Turi", l.category], l.rooms ? ["Xonalar", l.rooms] : null, l.details ? ["Maydon", l.details] : null, ["Manzil", [l.address, l.city].filter(Boolean).join(", ")], l.repair ? ["Remont", l.repair] : null].filter(Boolean);
+    var am = l.amenities || [], ph = kPhone(l);
+    var gal = '<div class="dgal"><div class="dtr">' + (im.length ? im.map(function (u) { return '<div class="dsl" style="background-image:url(\'' + esc(u) + '\')"></div>' }).join("") : '<div class="dsl e">' + ic("photo", 48) + "</div>") + "</div>" +
+      '<button class="dbk" type="button" data-dwx="1" aria-label="Yopish">' + ic("left", 22) + "</button>" + '<span class="pbd">' + kBadges(l) + "</span>" +
+      (im.length > 1 ? '<span class="dcnt">1 / ' + im.length + "</span>" : "") + "</div>";
+    var app = gal + '<div class="dbody"><div class="dtop"><h2>' + esc(l.title) + '</h2><b>' + kPrice(l) + '</b></div><div class="dmeta">' + esc([l.address, l.city].filter(Boolean).join(", ")) + "</div>" +
+      '<h4>Ma\'lumotlar</h4><div class="dtbl">' + rows.map(function (x) { return "<div><span>" + esc(x[0]) + "</span><b>" + esc(x[1]) + "</b></div>" }).join("") + "</div>" +
+      (am.length ? '<h4>Qulayliklar</h4><div class="dchips">' + am.map(function (a) { return "<span>" + esc(a) + "</span>" }).join("") + "</div>" : "") +
+      (l.note ? '<h4>Qo\'shimcha ma\'lumot</h4><p class="dnote">' + esc(l.note) + "</p>" : "") +
+      (l.lat && l.lng ? '<h4>Xaritada</h4><a class="dmap" target="_blank" rel="noopener" href="https://yandex.uz/maps/?pt=' + l.lng + "," + l.lat + "&z=16&l=map\">" + ic("pin", 22) + "<span>Xaritada ochish<small>" + (+l.lat).toFixed(5) + ", " + (+l.lng).toFixed(5) + "</small></span></a>" : "") +
+      '<h4>Aloqa</h4><div class="dsel">' + av("ua", o && o.id || "", o && o.name || l.contact_name) + "<span><b>" + esc(l.contact_name || o && o.name || "Sotuvchi") + "</b><small>" + esc(ROLEN[o && o.role] || "Sotuvchi") + (ph ? " · " + ph : "") + "</small></span>" +
+      (ph ? '<a class="btn pri sm" href="tel:' + esc(ph.replace(/ /g, "")) + '">' + ic("phone", 16) + "Qo'ng'iroq</a>" : "") + "</div></div>";
+    function kv(k, v) { return "<div><span>" + k + "</span><b>" + v + "</b></div>" }
+    var side = '<div class="dside">' +
+      '<div class="dshd"><span class="no">№ ' + id + "</span>" + badge(LST, l.status) + (o && o.role === "owner" ? '<span class="b mut">Egasidan</span>' : o && o.role === "realtor" ? '<span class="b mut">Rieltor</span>' : "") +
+      '<span style="flex:1"></span><button class="ib" type="button" data-dwx="1" aria-label="Yopish">' + ic("x", 20) + "</button></div>" +
+      '<div class="dacts">' + kActs(l, true) + (o ? '<button class="btn acc" type="button" data-promo="' + esc(o.id) + '" data-l="' + id + '">' + ic("ads", 18) + "Reklama berish</button>" : "") +
+      (l.owner_id ? '<button class="btn bad" type="button" data-del="' + id + '" data-paid="' + (l.paid_at ? 1 : 0) + '">' + ic("trash", 18) + "O'chirish</button>" : "") + "</div>" +
+      (l.moderation_note ? '<div class="dbox"><h4>Moderator izohi</h4><p>' + esc(l.moderation_note) + "</p></div>" : "") +
+      (o ? '<div class="dbox"><h4>E\'lon egasi</h4><a class="downer" href="#/user/' + esc(o.id) + '">' + av("ua", o.id, o.name) + "<span><b>" + esc(o.name || "—") + "</b><small>" + esc((ROLEN[o.role] || "Turi belgilanmagan") + (o.listings != null ? " · " + o.listings + " ta e'lon" : "") + (o.created_at ? " · " + dOnly(o.created_at) + " dan" : "")) + "</small></span>" + ic("right", 18) + "</a>" +
+        '<div class="dkv">' + kv("Telefon", esc(kPhone({ owner_phone: o.phone }) || "—")) + (o.warnings != null ? kv("Ogohlantirish", o.warnings ? num(o.warnings) : "yo'q") + kv("Unga shikoyatlar", num(o.reports)) : "") + "</div></div>" : "") +
+      '<div class="dbox"><h4>Statistika</h4><div class="dkv">' + kv("Joylangan", dt(l.created_at)) + (st ? kv("Ko'rishlar", num(st.views)) + kv("Qo'ng'iroqlar", num(st.calls)) + kv("Saqlaganlar", num(st.saved)) + kv("Shikoyatlar", num(st.reports)) : "") +
+        kv("Reklama", [kOn(l.vip_until) && "VIP " + dOnly(l.vip_until) + " gacha", kOn(l.top_until) && "TOP " + dOnly(l.top_until) + " gacha", l.bumps_left ? "ko'tarish: " + l.bumps_left : ""].filter(Boolean).join(" · ") || "yo'q") + "</div></div>" +
+      ((r.purchases || []).length ? '<div class="dbox"><h4>Xaridlar</h4>' + r.purchases.map(function (p) { return '<div class="dli"><span>' + esc(p.title) + "<small>" + esc((PMN[p.method] || p.method) + " · " + dt(p.created_at)) + "</small></span><b>" + (p.amount ? som(p.amount) : "sovg'a") + "</b></div>" }).join("") + "</div>" : "") +
+      '<div class="dbox"><h4>Tarix</h4>' + ((r.log || []).length ? r.log.map(function (g) { var why = g.details && (g.details.note || g.details.reason); return '<div class="dtl"><i></i><span><b>' + esc(ACT[g.action] || g.action) + (why ? ": " + esc(why) : "") + "</b><small>" + esc((g.actor || "—") + " · " + dt(g.created_at)) + "</small></span></div>" }).join("")
+        : '<p class="mut" style="margin:0;font-size:14px">' + (r._old ? "Supabase'da app_update_25.sql ishga tushirilsa, tarix va statistika ko'rinadi" : "Hali admin harakati yo'q") + "</p>") + "</div></div>";
+    var bar = '<div class="dbar"><div class="dbt"><span class="no">№ ' + id + "</span>" + badge(LST, l.status) + '<span style="flex:1"></span>' + (ph ? '<a class="kph" href="tel:' + esc(ph.replace(/ /g, "")) + '">' + ic("phone", 14) + esc(ph) + "</a>" : "") + "</div>" +
+      '<div class="dbb">' + kActs(l, true) + '<button class="btn soft" type="button" data-dmore="1" aria-label="Boshqa amallar" style="flex:0 0 52px;padding:0">' + ic("more", 22) + "</button></div></div>";
+    $(".dwp", DW.el).innerHTML = '<div class="dapp">' + app + "</div>" + side + bar;
+    var tr = $(".dtr", DW.el), cn = $(".dcnt", DW.el);
+    if (tr && cn) tr.addEventListener("scroll", function () { cn.textContent = (Math.round(tr.scrollLeft / Math.max(1, tr.clientWidth)) + 1) + " / " + im.length }, { passive: true });
+  }
+
   function promoBox(l) {
     var now = Date.now(), t = [], ps = l.purchases || [];
     if (l.top_until && Date.parse(l.top_until) > now) t.push('<span class="b acc">TOP · ' + dOnly(l.top_until) + " gacha</span>");
@@ -1171,7 +1280,7 @@
       return;
     }
     if (e.target.closest('[data-act="rmadd"]')) { rmEdit(null); return }
-    var t = e.target.closest("[data-act],[data-per],[data-uf],[data-pg],[data-ls],[data-mod],[data-rs],[data-rep],[data-rm],[data-rev],[data-del],[data-rper]"); if (!t) return;
+    var t = e.target.closest("[data-act],[data-per],[data-uf],[data-pg],[data-ls],[data-mod],[data-rs],[data-rep],[data-rm],[data-rev],[data-del],[data-rper],[data-open],[data-dwx],[data-promo],[data-dmore]"); if (!t) return;
     var d = t.dataset, uid = d.uid || root.dataset.user;
     if (d.act === "theme") { save(TK, theme() === "dark" ? "light" : "dark"); applyTheme(); $$('[data-act="theme"]').forEach(function (b) { b.innerHTML = ic(theme() === "dark" ? "sun" : "moon") }); return }
     if (d.act === "pw") { var i = t.previousElementSibling; i.type = i.type === "password" ? "text" : "password"; t.setAttribute("aria-label", i.type === "password" ? "Parolni ko'rsatish" : "Parolni yashirish"); return }
@@ -1182,7 +1291,7 @@
     if (d.pg) { var p = d.pg.split(":"); if (p[0] === "u") { UQ.page = Math.max(0, UQ.page + +p[1]); loadUsers() } else { LQ.page = Math.max(0, LQ.page + +p[1]); loadListings() } window.scrollTo(0, 0); return }
     if (d.ls) { LQ.s = d.ls; LQ.page = 0; loadListings(); return }
     if (d.rs) { RQ.s = d.rs; loadReports(); return }
-    if (d.rev) { rpc("admin_listing_reviewed", { p_id: +d.rev }).then(function () { toast("Belgilandi: ko'rib chiqildi."); loadListings() }).catch(showErr); return }
+    if (d.rev) { rpc("admin_listing_reviewed", { p_id: +d.rev }).then(function () { toast("Belgilandi: ko'rib chiqildi."); closeListing(); loadListings() }).catch(showErr); return }
     if (d.del) {
       ask({ title: "E'lonni o'chirish", text: "E'lon butunlay o'chiriladi. Egasiga sabab bilan xabar boradi." + (d.paid === "1" ? " Bu pullik e'lon — to'langan summa qaytarilmaydi." : ""),
             input: "Sabab (egasiga ko'rinadi)", ph: "Masalan: soxta rasmlar, noto'g'ri narx, takroriy e'lon", required: true, ok: "O'chirish", danger: true }).then(function (v) {
@@ -1190,7 +1299,7 @@
           /* e'lon rasmlari va kichik nusxalari Storage'dan ham o'chiriladi (supabase/app_update_17.sql) */
           var ps = r && Array.isArray(r.paths) ? r.paths : [];
           var rm = ps.length ? token().then(function (tk) { return req("/storage/v1/object/listing-photos", { method: "DELETE", token: tk, body: { prefixes: ps } }) }).catch(function () {}) : Promise.resolve();
-          return rm.then(function () { toast("E'lon o'chirildi, egasiga xabar yuborildi."); loadListings() });
+          return rm.then(function () { toast("E'lon o'chirildi, egasiga xabar yuborildi."); closeListing(); loadListings() });
         }).catch(showErr);
       });
       return;
@@ -1206,6 +1315,11 @@
       return;
     }
     if (d.act === "pgrant") { grantDlg(uid); return }
+    if (d.act === "more") { moreSheet(); return }
+    if (d.dwx) { closeListing(); return }
+    if (d.dmore && DW) { DW.el.classList.toggle("more"); var da = $(".dside .dacts", DW.el); if (da && DW.el.classList.contains("more")) da.scrollIntoView({ behavior: "smooth", block: "center" }); return }
+    if (d.open) { openListing(d.open); return }
+    if (d.promo) { var lid = +d.l; rpc("admin_user_billing", { p_user: d.promo }).then(function (b) { UBILL = b; grantDlg(d.promo, lid) }).catch(function () { UBILL = { listings: [{ id: lid, title: (LROWS[lid] || {}).title || "№ " + lid, status: "active" }] }; grantDlg(d.promo, lid) }); return }
     if (d.act === "grant") {
       ask({ title: "Hamyonga qo'shish", text: "Summa foydalanuvchi hamyoniga qo'shiladi (manfiy son — yechiladi).", input: "Summa, so'm", ph: "Masalan: 50000", required: true, ok: "Qo'shish" }).then(function (v) {
         var n = Math.round(Number(String(v || "").replace(/[^0-9-]/g, ""))); if (!v) return; if (!n) { toast("Summani raqam bilan kiriting."); return }
@@ -1221,7 +1335,7 @@
       ask(o).then(function (v) {
         if (v == null) return;
         rpc("admin_set_listing_status", { p_id: id, p_status: st, p_note: typeof v === "string" ? v : "" })
-          .then(function () { toast(st === "rejected" ? "E'lon rad etildi." : st === "archived" ? "E'lon arxivlandi." : "E'lon faollashtirildi."); loadListings() }).catch(showErr);
+          .then(function () { toast(st === "rejected" ? "E'lon rad etildi." : st === "archived" ? "E'lon arxivlandi." : "E'lon faollashtirildi."); closeListing(); loadListings() }).catch(showErr);
       });
       return;
     }
@@ -1658,6 +1772,8 @@
     });
   }
   /* hodisalar: faqat #/post sahifasida */
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && DW && !document.querySelector(".dlg")) closeListing() });
+  window.addEventListener("hashchange", function () { closeListing() });
   root.addEventListener("click", function (e) {
     if (route().name !== "post") return;
     var b = e.target.closest("button"); if (!b) return; var d = b.dataset;
