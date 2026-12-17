@@ -301,9 +301,10 @@
       '<button class="ib ghost" type="button" data-act="logout" aria-label="Chiqish">' + ic("out") + "</button></div>" +
       '</aside><main id="main">' + body + "</main>" +
       /* telefon: pastki menyu (E'lon qo'shish, Roadmap, Adminlar telefonda yo'q) */
-      '<nav class="mnav" aria-label="Menyu">' + [["stats", "#/", "stats", "Statistika"], ["listings", "#/listings", "home", "E'lonlar", (NAVC.pending || 0) + (NAVC.review || 0)], ["reports", "#/reports", "flag", "Shikoyat", NAVC.reports], ["users", "#/users", "users", "Odamlar"]].map(function (x) {
+      '<nav class="mnav" aria-label="Menyu">' + [["listings", "#/listings", "home", "E'lonlar", (NAVC.pending || 0) + (NAVC.review || 0)], ["users", "#/users", "users", "Odamlar"], ["stats", "#/", "stats", "Statistika"],
+        dev ? ["ads", "#/ads", "ads", "Reklama"] : ["reports", "#/reports", "flag", "Shikoyat", NAVC.reports]].map(function (x) {
         return '<a href="' + x[1] + '" class="' + (active === x[0] || active === "user" && x[0] === "users" ? "on" : "") + '">' + ic(x[2], 22) + (x[4] ? '<i class="cnt">' + num(x[4]) + "</i>" : "") + "<span>" + x[3] + "</span></a>" }).join("") +
-      '<button type="button" data-act="more" class="' + (["revenue", "ads"].indexOf(active) > -1 ? "on" : "") + '">' + ic("more", 22) + "<span>Ko'proq</span></button></nav></div>";
+      '<button type="button" data-act="more" class="' + ((dev ? ["revenue", "reports"] : ["revenue"]).indexOf(active) > -1 ? "on" : "") + '">' + ic("more", 22) + "<span>Ko'proq</span></button></nav></div>";
   }
   function reloadBtn() { return '<button class="ib" type="button" data-act="reload" aria-label="Yangilash" title="Yangilash">' + ic("refresh") + "</button>" }
   function header(title, sub, extra) {
@@ -431,9 +432,7 @@
         rows.map(function (u) {
           return "<tr><td><a class=\"u\" href=\"#/user/" + esc(u.id) + '">' + av("ua", u.id, u.name, u.email) + "<span><b>" + esc(u.name || "Ism kiritilmagan") +
             "</b><small>" + esc(u.email || u.phone || "") + "</small></span></a></td><td class=\"nw\">" + esc(ROLE[u.role] || u.role) + '</td><td style="font-weight:600">' + num(u.listings) +
-            '</td><td><span style="display:flex;flex-direction:column;align-items:flex-start;gap:6px">' + (u.blocked ? '<span class="b bad">Bloklangan</span>' : '<span class="b ok">Faol</span>') +
-            '<button class="btn ' + (u.blocked ? "soft" : "bad") + '" type="button" data-act="block" data-uid="' + esc(u.id) + '" data-v="' + (u.blocked ? 0 : 1) + '" style="height:32px;padding:0 12px;font-size:13px;white-space:nowrap">' +
-            ic("ban", 16) + (u.blocked ? "Blokdan chiqarish" : "Bloklash") + "</button></span>" + '</td><td class="nw mut">' + esc(PROV[u.provider] || u.provider || "—") +
+            '</td><td class="ust">' + (u.blocked ? '<span class="b bad">Bloklangan</span>' : '<span class="b ok">Faol</span>') + '</td><td class="nw mut">' + esc(PROV[u.provider] || u.provider || "—") +
             '</td><td class="nw mut">' + esc(PLAT[u.platform] || "—") + '</td><td class="nw mut">' + dOnly(u.created_at) + '</td><td class="nw mut">' + ago(u.last_seen || u.last_sign_in_at) +
             "</td></tr>";
         }).join("") + "</tbody></table></div>" + pager(UQ.page, UPS, r.total, "u")
@@ -482,7 +481,7 @@
   function moreSheet() {
     var dev = ME && ME.role === "developer", d = document.createElement("div"); d.className = "dlg msh";
     d.innerHTML = '<div class="in" role="dialog" aria-modal="true" aria-label="Ko\'proq">' +
-      '<a href="#/revenue">' + ic("money", 22) + "Daromad</a>" + (dev ? '<a href="#/ads">' + ic("ads", 22) + "Reklama</a>" : "") +
+      (dev ? '<a href="#/reports">' + ic("flag", 22) + "Shikoyatlar" + (NAVC.reports ? ' <span class="b warn" style="margin-left:auto">' + num(NAVC.reports) + "</span>" : "") + "</a>" : "") + '<a href="#/revenue">' + ic("money", 22) + "Daromad</a>" +
       '<button type="button" data-m="theme">' + ic(theme() === "dark" ? "sun" : "moon", 22) + (theme() === "dark" ? "Kunduzgi rejim" : "Tungi rejim") + "</button>" +
       '<button type="button" data-m="out" class="red">' + ic("out", 22) + "Chiqish</button></div>";
     document.body.appendChild(d);
