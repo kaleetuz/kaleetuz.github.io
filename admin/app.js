@@ -96,7 +96,8 @@
     listing_active: "E'lon faollashtirildi", listing_rejected: "E'lon rad etildi", listing_archived: "E'lon arxivlandi", listing_pending: "E'lon moderatsiyaga qaytarildi",
     report_resolved: "Shikoyat hal qilindi", report_dismissed: "Shikoyat asossiz deb topildi", report_in_progress: "Shikoyat ko'rib chiqilmoqda", report_new: "Shikoyat qayta ochildi",
     listing_posted: "Kaleet Group nomidan e'lon joylandi",
-    admin_role_set: "Admin roli berildi", admin_role_removed: "Admin roli olib tashlandi"
+    admin_role_set: "Admin roli berildi", admin_role_removed: "Admin roli olib tashlandi",
+    rx_verified: "Rieltorga ✓ belgisi berildi", rx_unverified: "Rieltordan ✓ belgisi olindi", user_meta: "Manba / test belgisi o'zgartirildi"
   };
   function badge(map, k) { var v = map[k] || [k, "mut"]; return '<span class="b ' + v[1] + '">' + esc(v[0]) + "</span>" }
 
@@ -415,7 +416,9 @@
     var p = route().params; if (p.f) UQ.f = p.f;
     root.innerHTML = shell("users", header("Foydalanuvchilar", "Yuklanmoqda…") +
       '<div class="row"><label class="search">' + ic("search", 18) + '<span class="sr">Qidirish</span><input id="uq" type="search" value="' + esc(UQ.q) + '" placeholder="Ism, email, telefon yoki ID bo\'yicha qidirish"></label></div>' +
+      '<section class="card" id="rxreq" hidden style="margin-bottom:16px"></section>' +
       '<div class="chips" id="uf" role="group" aria-label="Filtr"></div><section class="card flush" id="ut"><div class="loading">Yuklanmoqda…</div></section>');
+    rxReqLoad();
     $("#uq").addEventListener("input", debounce(function (e) { UQ.q = e.target.value.trim(); UQ.page = 0; loadUsers() }, 300));
     loadUsers();
   }
@@ -450,11 +453,51 @@
   /* ---------- Pullik xizmatlar katalogi (app_update_24 bilan bir xil) ---------- */
   var PCAT = [
     ["Reklama to'plamlari (e'longa)", [["bundle_light", "Start", "TOP 7 kun · 3 ko'tarish", 49900], ["bundle_fast", "Tez sotish", "VIP 3 kun · TOP 10 kun · 5 ko'tarish", 129900], ["bundle_turbo", "Turbo", "VIP 15 kun · TOP 30 kun · 10 ko'tarish", 359900], ["bump", "Ko'tarish", "1 marta", 10000]]],
-    ["Rieltor tariflari (30 kun)", [["plan_start", "Rieltor 10", "10 ta faol e'lon · 10 ko'tarish", 79900], ["plan_pro", "Rieltor 30", "30 ta e'lon · 30 ko'tarish · 1 Start reklama", 179900], ["plan_agency", "Rieltor 100", "100 ta e'lon · 100 ko'tarish · 3 Start reklama", 549900]]],
+    ["Rieltor tariflari (30 kun)", [["plan_start", "Rieltor 10", "10 ta faol e'lon · 10 ko'tarish", 79900], ["plan_pro", "Rieltor 30", "30 ta e'lon · 30 ko'tarish · rieltor sahifasi", 179900], ["plan_agency", "Rieltor 100", "100 ta e'lon · 100 ko'tarish · sahifa + VIP hoshiya", 549900]]],
     ["Boshqa", [["slot", "Qo'shimcha e'lon joyi", "30 kun", 25000]]]];
   var PNEED = { bundle_light: 1, bundle_fast: 1, bundle_turbo: 1, bump: 1 };
   var PLN = { start: "Rieltor 10", pro: "Rieltor 30", agency: "Rieltor 100" };
   var UBILL = null;
+  /* «Qayerdan keldi», «Test hisob», rieltor sahifasi (✓) — app_update_27 */
+  var SRC = { "": "Belgilanmagan", ads: "Instagram reklamasi", telegram: "Telegram", friends: "Tanishlar", store: "App Store / Google Play", other: "Boshqa" };
+  function userMeta(id) {
+    var box = $("#umeta"); if (!box) return;
+    rpc("admin_user_meta", { p_user: id }).then(function (m) {
+      box = $("#umeta"); if (!box) return;
+      var rx = m.rx || {}, on = !!m.rx_plan;
+      var h = '<h2>Manba va rieltor sahifasi</h2><dl class="kv">' +
+        '<dt>Qayerdan keldi</dt><dd><select id="usrc" aria-label="Qayerdan keldi" style="font:inherit;padding:6px 8px;border-radius:8px;border:1px solid var(--ln);background:var(--card);color:var(--tx)">' +
+        Object.keys(SRC).map(function (k) { return '<option value="' + k + '"' + (m.src === k ? " selected" : "") + ">" + SRC[k] + "</option>" }).join("") + "</select>" +
+        '<small class="mut" style="display:block;margin-top:4px">Foydalanuvchi javobi: ' + esc(SRC[m.src_user] || "javob bermagan") + (m.src_admin ? " · admin o'zgartirgan" : "") + "</small></dd>" +
+        '<dt>Test hisob</dt><dd><label style="display:inline-flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="utest"' + (m.test ? " checked" : "") + '> Statistikada hisoblanmasin</label></dd>' +
+        "<dt>Rieltor sahifasi</dt><dd>" + (on ? esc(PLN[m.rx_plan] || m.rx_plan) : '<span class="mut">Rieltor 30/100 tarifi yo\'q</span>') + "</dd>";
+      if (on || rx.ver) {
+        h += "<dt>✓ belgi</dt><dd>" + (rx.ver === "ok" ? '<span class="b ok">Berilgan</span> ' : rx.ver === "wait" ? '<span class="b warn">Tekshiruvni kutyapti</span> ' : '<span class="b mut">Yo\'q</span> ') +
+          '<button type="button" class="btn' + (rx.ver === "ok" ? "" : " pri") + '" data-rxv="' + (rx.ver === "ok" ? "0" : "1") + '" style="margin-left:6px">' + (rx.ver === "ok" ? "✓ ni olib tashlash" : "✓ berish") + "</button></dd>" +
+          "<dt>Tajriba</dt><dd>" + (rx.exp != null ? num(rx.exp) + " yil" : "—") + "</dd>" +
+          "<dt>Instagram</dt><dd>" + (rx.ig ? '<a href="https://www.instagram.com/' + encodeURIComponent(rx.ig) + '/" target="_blank" rel="noopener">@' + esc(rx.ig) + "</a>" : "—") + "</dd>" +
+          "<dt>Muqova</dt><dd>" + (rx.cover ? '<img src="' + esc(rx.cover) + '" alt="Muqova" style="display:block;width:100%;max-width:320px;aspect-ratio:12/5;object-fit:cover;border-radius:10px">' : "—") + "</dd>";
+      }
+      box.innerHTML = h + "</dl>";
+      $("#usrc").addEventListener("change", function (e) { rpc("admin_set_user_meta", { p_user: id, p_src: e.target.value, p_test: null }).then(function () { toast("Manba saqlandi"); userMeta(id) }).catch(showErr) });
+      $("#utest").addEventListener("change", function (e) { rpc("admin_set_user_meta", { p_user: id, p_src: null, p_test: e.target.checked }).then(function () { toast(e.target.checked ? "Test hisob deb belgilandi" : "Test belgisi olib tashlandi"); userMeta(id) }).catch(showErr) });
+      var vb = box.querySelector("[data-rxv]");
+      if (vb) vb.addEventListener("click", function () { vb.disabled = true; rpc("admin_rx_verify", { p_user: id, p_on: vb.dataset.rxv === "1" }).then(function () { toast(vb.dataset.rxv === "1" ? "✓ belgisi berildi" : "✓ belgisi olib tashlandi"); userMeta(id); rxReqLoad() }).catch(function (e) { vb.disabled = false; showErr(e) }) });
+    }).catch(function (e) { var b = $("#umeta"); if (b) b.innerHTML = '<h2>Manba va rieltor sahifasi</h2><p class="mut" style="margin:0">' + (/admin_user_meta|PGRST20/.test(String(e && (e.message || e.code) || "")) ? "Server yangilanmagan: app_update_27.sql ni ishga tushiring." : esc(e && e.message || "Xato")) + "</p>" });
+  }
+  /* Odamlar sahifasi tepasida: ✓ tekshiruv so'rovlari */
+  function rxReqLoad() {
+    var box = $("#rxreq"); if (!box) return;
+    rpc("admin_rx_requests", {}).then(function (r) {
+      box = $("#rxreq"); if (!box) return;
+      if (!r || !r.length) { box.hidden = true; box.innerHTML = ""; return }
+      box.hidden = false;
+      box.innerHTML = '<div class="ch"><h2>✓ tekshiruv so\'rovlari</h2><span>' + num(r.length) + " ta</span></div><div>" + r.map(function (x) {
+        return '<div class="li"><span style="min-width:0"><b>' + esc(x.name || "—") + "</b><small>" + esc((x.phone ? "+998 " + x.phone + " · " : "") + (PLN[x.plan] || x.plan || "tarif tugagan") + " · " + num(x.active) + " ta faol e'lon · " + ago(x.at)) + "</small></span>" +
+          '<span class="row" style="gap:6px"><a class="btn" href="#/user/' + esc(x.id) + '">Ochish</a><button type="button" class="btn pri" data-rxok="' + esc(x.id) + '">✓ berish</button></span></div>';
+      }).join("") + "</div>";
+    }).catch(function () { var b = $("#rxreq"); if (b) b.hidden = true });
+  }
   function userBill(id) {
     var box = $("#ubill"); if (!box) return;
     rpc("admin_user_billing", { p_user: id }).then(function (b) {
@@ -560,6 +603,7 @@
         return "<div><span>" + x[0] + '</span><b style="' + (x[2] ? "color:var(--" + x[2] + ")" : "") + '">' + num(x[1] || 0) + "</b></div>";
       }).join("") + "</section>";
       h += '<section class="card" id="ubill" style="margin-bottom:16px"><h2>To\'lovlar va tariflar</h2><div class="mut">Yuklanmoqda…</div></section>';
+      h += '<section class="card" id="umeta" style="margin-bottom:16px"><h2>Manba va rieltor sahifasi</h2><div class="mut">Yuklanmoqda…</div></section>';
       var ints = Array.isArray(u.interests) ? u.interests : [];
       h += '<div class="grid2"><section class="card"><h2>Asosiy ma\'lumotlar</h2><dl class="kv">' +
         "<dt>ID</dt><dd class=\"mono\">" + esc(u.id) + "</dd>" +
@@ -593,7 +637,7 @@
         return '<div class="tl"><i></i><span><b style="font-weight:500">' + esc(ACT[g.action] || g.action) + (why ? ": " + esc(why) : "") + "</b><small>" + esc(g.actor || "—") + "</small></span><time>" + dt(g.created_at) + "</time></div>";
       }).join("") + "</div>" : '<p class="mut" style="margin:0">Hali admin harakati yo\'q</p>') + "</section>";
       root.innerHTML = shell("users", h);
-      userBill(id);
+      userBill(id); userMeta(id);
       $("#nf").addEventListener("submit", function (e) {
         e.preventDefault(); var b = this.b.value.trim(); if (!b) return;
         rpc("admin_add_note", { p_id: id, p_body: b }).then(function () { toast("Izoh saqlandi."); userPage(id) }).catch(showErr);
@@ -885,7 +929,9 @@
   function adDraw(m, db, fm, g) {
     var A = m.account || {}, cur = A.currency || "USD", rt = adRate(m), T = m.total || {}, days = db && db.days || [];
     var sp = +T.spend || 0, spU = toU(sp, cur, rt), spS = toS(sp, cur, rt);
-    var nu = 0, nl = 0, rev = 0, nb = 0; days.forEach(function (x) { nu += x.users; nl += x.listings; rev += +x.revenue || 0; nb += x.buys || 0 });
+    var nu = 0, nl = 0, rev = 0, nb = 0, ua = 0, la = 0, utg = 0, ufr = 0, ust = 0, unk = 0, hasSrc = false;
+    days.forEach(function (x) { nu += x.users; nl += x.listings; rev += +x.revenue || 0; nb += x.buys || 0;
+      if (x.users_ads != null) { hasSrc = true; ua += x.users_ads; la += x.listings_ads || 0; utg += x.users_tg || 0; ufr += x.users_friends || 0; ust += x.users_store || 0; unk += x.users_unknown || 0 } });
     var free = fm === true, test = db && db.test;
     var clicks = +T.inline_link_clicks || 0, imp = +T.impressions || 0;
     var installs = act(T, ["mobile_app_install", "app_install", "omni_app_install"]);
@@ -893,21 +939,25 @@
        Meta bir natijani bir necha nomda qaytaradi (omni_…, app_custom_event.…) — eng kattasi olinadi, qo'shilmaydi */
     function actMax(r, rx) { var v = 0; (r && r.actions || []).forEach(function (x) { if (rx.test(x.action_type)) v = Math.max(v, +x.value || 0) }); return v }
     var RXU = /complete_registration/, RXL = /submit_application/;
-    var mu = actMax(T, RXU), ml = actMax(T, RXL), org = Math.max(0, nu - mu);
+    var metaU = actMax(T, RXU), metaL = actMax(T, RXL);
+    /* Asosiy hisob: foydalanuvchining «Qayerdan bildingiz?» javobi (admin tuzatishi bilan), test hisoblarsiz.
+       Meta'ning o'z raqami — qo'shimcha ma'lumot sifatida */
+    var mu = hasSrc ? ua : metaU, ml = hasSrc ? la : metaL, org = Math.max(0, nu - mu);
     var per = function (n) { return n && sp ? (spS ? som(Math.round(spS / n)) : "") + ' <span class="mut">· ' + usd(spU / n) + "</span>" : "—" };
     var h = "";
     if (m.warn && m.warn.length) h += '<div class="note" role="note" style="margin-bottom:16px">' + ic("alert", 18) + "<span>Ba'zi ma'lumotlarni Meta bermadi: " + esc(m.warn.join(" · ")) + "</span></div>";
 
     /* foydalanuvchilar: jami → o'zi kelganlar → Meta Ads'dan */
     h += '<section class="kpis k3" aria-label="Yangi foydalanuvchilar" style="margin-bottom:16px">' +
-      kpi("Yangi foydalanuvchilar", num(nu), '<span class="s">davrda ro\'yxatdan o\'tganlar (hammasi)</span>') +
-      kpi("O'zi kelganlar", num(org), '<span class="s">reklamasiz: qidiruv, tanishlar, Telegram</span>') +
-      kpi("Meta Ads'dan", '<span style="color:var(--acc)">' + num(mu) + "</span>", '<span class="s">' + (mu ? "1 ta foydalanuvchi: " + per(mu) : "Meta hali ro'yxatdan o'tishni reklamaga bog'lamagan") + "</span>") +
+      kpi("Yangi foydalanuvchilar", num(nu), '<span class="s">davrda ro\'yxatdan o\'tganlar' + (hasSrc ? " · test hisoblarsiz" : " (hammasi)") + '</span>') +
+      kpi("O'zi kelganlar", num(org), '<span class="s">' + (hasSrc ? "Telegram " + num(utg) + " · tanishlar " + num(ufr) + " · do'kon " + num(ust) + " · javobsiz " + num(unk) : "reklamasiz: qidiruv, tanishlar, Telegram") + '</span>') +
+      kpi("Meta Ads'dan", '<span style="color:var(--acc)">' + num(mu) + "</span>", '<span class="s">' + (mu ? "1 ta foydalanuvchi: " + per(mu) : hasSrc ? "Hali hech kim «Instagram reklamasi» deb javob bermagan" : "Meta hali ro'yxatdan o'tishni reklamaga bog'lamagan") +
+        (hasSrc ? " · Meta hisobi: " + num(metaU) : "") + "</span>") +
       "</section>";
     h += '<section class="kpis" aria-label="Asosiy ko\'rsatkichlar">' +
       kpi("Reklama sarfi", usd(spU), '<span class="s">' + (rt || cur === "UZS" ? "≈ " + som(Math.round(spS)) : "Dollar kursi olinmadi") +
         (m.budget && m.budget.daily ? " · kunlik byudjet " + usd(toU(m.budget.daily, cur, rt)) + " (" + m.budget.n + " ta faol)" : "") + "</span>") +
-      kpi("Reklama orqali e'lonlar", num(ml), '<span class="s">' + (ml ? "1 ta e'lon: " + per(ml) : "Meta hali e'lonni reklamaga bog'lamagan") + "</span>") +
+      kpi("Reklama orqali e'lonlar", num(ml), '<span class="s">' + (ml ? "1 ta e'lon: " + per(ml) : hasSrc ? "Reklamadan kelganlar hali e'lon joylamagan" : "Meta hali e'lonni reklamaga bog'lamagan") + (hasSrc ? " · Meta hisobi: " + num(metaL) : "") + "</span>") +
       kpi("Pullik xizmatlar tushumi", num(rev) + ' <small style="font-size:15px;font-weight:600">so\'m</small>',
         free ? '<span class="s">Bepul davr — tariflar o\'chirilgan, tushum kutilmaydi</span>'
           : '<span class="s ' + (rev - spS >= 0 && rev ? "up" : "") + '">' + (spS ? "ROAS " + Math.round(rev / spS * 100) + "% · " + (rev - spS >= 0 ? "foyda " : "zarar ") + som(Math.abs(Math.round(rev - spS))) : "") +
@@ -929,7 +979,7 @@
     /* voronka */
     var FN = [["Reklamani ko'rdi", imp, "Meta"], ["Havolani bosdi", clicks, "Meta"]];
     if (installs) FN.push(["Ilovani o'rnatdi", installs, "Meta"]);
-    FN.push(["Ro'yxatdan o'tdi", mu, "Meta"], ["E'lon joyladi", ml, "Meta"]);
+    FN.push(["Ro'yxatdan o'tdi", mu, hasSrc ? "Javob" : "Meta"], ["E'lon joyladi", ml, hasSrc ? "Javob" : "Meta"]);
     var f0 = FN[0][1] || 1;
     var fnl = FN.map(function (x, i) {
       var p = i ? (FN[i - 1][1] ? pcs(x[1] / FN[i - 1][1] * 100) + "%" : "—") : "";
@@ -1311,7 +1361,7 @@
       return;
     }
     if (e.target.closest('[data-act="rmadd"]')) { rmEdit(null); return }
-    var t = e.target.closest("[data-act],[data-per],[data-uf],[data-pg],[data-ls],[data-mod],[data-rs],[data-rep],[data-rm],[data-rev],[data-del],[data-rper],[data-open],[data-dwx],[data-promo],[data-dmore],[data-role]"); if (!t) return;
+    var t = e.target.closest("[data-act],[data-per],[data-uf],[data-pg],[data-ls],[data-mod],[data-rs],[data-rep],[data-rm],[data-rev],[data-del],[data-rper],[data-open],[data-dwx],[data-promo],[data-dmore],[data-role],[data-rxok]"); if (!t) return;
     var d = t.dataset, uid = d.uid || root.dataset.user;
     if (d.act === "theme") { save(TK, theme() === "dark" ? "light" : "dark"); applyTheme(); $$('[data-act="theme"]').forEach(function (b) { b.innerHTML = ic(theme() === "dark" ? "sun" : "moon") }); return }
     if (d.act === "pw") { var i = t.previousElementSibling; i.type = i.type === "password" ? "text" : "password"; t.setAttribute("aria-label", i.type === "password" ? "Parolni ko'rsatish" : "Parolni yashirish"); return }
@@ -1319,6 +1369,7 @@
     if (d.act === "reload") { reloadPage(t); return }
     if (d.per) { PER = +d.per; statsPage(); return }
     if (d.uf) { UQ.f = d.uf; UQ.page = 0; loadUsers(); return }
+    if (d.rxok) { t.disabled = true; rpc("admin_rx_verify", { p_user: d.rxok, p_on: true }).then(function () { toast("✓ belgisi berildi"); rxReqLoad() }).catch(function (e) { t.disabled = false; showErr(e) }); return }
     if (d.pg) { var p = d.pg.split(":"); if (p[0] === "u") { UQ.page = Math.max(0, UQ.page + +p[1]); loadUsers() } else { LQ.page = Math.max(0, LQ.page + +p[1]); loadListings() } window.scrollTo(0, 0); return }
     if (d.ls) { LQ.s = d.ls; LQ.page = 0; loadListings(); return }
     if (d.rs) { RQ.s = d.rs; loadReports(); return }
