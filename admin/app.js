@@ -91,6 +91,7 @@
   var LST = { active: ["Faol", "ok"], pending: ["Moderatsiyada", "warn"], rejected: ["Rad etilgan", "bad"], archived: ["Arxivda", "mut"] };
   var RST = { "new": ["Yangi", "warn"], in_progress: ["Ko'rib chiqilmoqda", "acc"], resolved: ["Hal qilingan", "ok"], dismissed: ["Asossiz", "mut"] };
   var ACT = {
+    product_grant: "Paket/tarif berildi",
     user_blocked: "Bloklandi", user_unblocked: "Blokdan chiqarildi", user_warned: "Ogohlantirish berildi", note_added: "Izoh qo'shildi",
     listing_active: "E'lon faollashtirildi", listing_rejected: "E'lon rad etildi", listing_archived: "E'lon arxivlandi", listing_pending: "E'lon moderatsiyaga qaytarildi",
     report_resolved: "Shikoyat hal qilindi", report_dismissed: "Shikoyat asossiz deb topildi", report_in_progress: "Shikoyat ko'rib chiqilmoqda", report_new: "Shikoyat qayta ochildi",
@@ -441,6 +442,64 @@
       '<button class="ib" type="button" data-pg="' + k + ':1" aria-label="Keyingi sahifa"' + (to < total ? "" : " disabled") + ">" + ic("right", 18) + "</button></div></div>";
   }
 
+  /* ---------- Pullik xizmatlar katalogi (app_update_24 bilan bir xil) ---------- */
+  var PCAT = [
+    ["Reklama to'plamlari (e'longa)", [["bundle_light", "Start", "TOP 7 kun · 3 ko'tarish", 49900], ["bundle_fast", "Tez sotish", "VIP 3 kun · TOP 10 kun · 5 ko'tarish", 129900], ["bundle_turbo", "Turbo", "VIP 15 kun · TOP 30 kun · 10 ko'tarish", 359900], ["bump", "Ko'tarish", "1 marta", 10000]]],
+    ["Rieltor tariflari (30 kun)", [["plan_start", "Rieltor 10", "10 ta faol e'lon · 10 ko'tarish", 79900], ["plan_pro", "Rieltor 30", "30 ta e'lon · 30 ko'tarish · 1 Start reklama", 179900], ["plan_agency", "Rieltor 100", "100 ta e'lon · 100 ko'tarish · 3 Start reklama", 549900]]],
+    ["Boshqa", [["slot", "Qo'shimcha e'lon joyi", "30 kun", 25000]]]];
+  var PNEED = { bundle_light: 1, bundle_fast: 1, bundle_turbo: 1, bump: 1 };
+  var PLN = { start: "Rieltor 10", pro: "Rieltor 30", agency: "Rieltor 100" };
+  var UBILL = null;
+  function userBill(id) {
+    var box = $("#ubill"); if (!box) return;
+    rpc("admin_user_billing", { p_user: id }).then(function (b) {
+      UBILL = b; box = $("#ubill"); if (!box) return;
+      var pl = b.plan, pr = b.promos || [], ps = b.purchases || [], tx = b.tx || [];
+      function until(x) { return x && new Date(x) > new Date() ? dOnly(x) + " gacha" : null }
+      var h = '<h2>To\'lovlar va tariflar</h2><div class="stat4" style="margin-bottom:14px">' +
+        '<div style="background:var(--page)"><span>Hamyon</span><b>' + som(b.balance) + '</b></div>' +
+        '<div style="background:var(--page)"><span>Tarif</span><b style="font-size:17px">' + (pl ? esc(PLN[pl.plan] || pl.plan) + '<small style="display:block;font-size:12px;font-weight:500;color:var(--tx2)">' + dOnly(pl.until) + " gacha · ko'tarish " + num(pl.bumps_left) + (pl.tops_left ? " · Start " + num(pl.tops_left) : "") + "</small>" : "Bepul") + "</b></div>" +
+        '<div style="background:var(--page)"><span>Faol e\'lonlar</span><b>' + (b.unlimited ? num(b.used) + " / ∞" : num(b.used) + " / " + num(b.quota)) + (b.slots ? '<small style="display:block;font-size:12px;font-weight:500;color:var(--tx2)">+' + num(b.slots) + " qo'shimcha joy</small>" : "") + "</b></div>" +
+        '<div style="background:var(--page)"><span>Jami to\'lagan</span><b>' + som(b.spent) + "</b></div></div>";
+      if (pr.length) h += '<h3 style="margin:4px 0 6px;font-size:14px">Faol reklamalar</h3><div>' + pr.map(function (x) {
+        var t = [until(x.vip_until) && "VIP " + until(x.vip_until), until(x.top_until) && "TOP " + until(x.top_until), until(x.autobump_until) && "Avto " + until(x.autobump_until), x.bumps_left ? "ko'tarish: " + num(x.bumps_left) : null].filter(Boolean).join(" · ");
+        return '<div class="li"><span style="min-width:0"><b>' + esc(x.title) + "</b><small>" + esc(t) + "</small></span></div>" }).join("") + "</div>";
+      h += '<h3 style="margin:14px 0 6px;font-size:14px">Xaridlar</h3>' + (ps.length ? "<div>" + ps.map(function (x) {
+        return '<div class="li"><span style="min-width:0"><b>' + esc(x.title) + (x.method === "admin" ? ' <span class="b acc" style="height:18px;font-size:11px">sovg\'a</span>' : "") + (x.test ? ' <span class="b mut" style="height:18px;font-size:11px">sinov</span>' : "") +
+          "</b><small>" + esc((PMN[x.method] || x.method) + " · " + dt(x.created_at) + (x.listing_title ? " · " + x.listing_title : "") + (x.valid_until ? " · " + dOnly(x.valid_until) + " gacha" : "")) + "</small></span><b>" + (x.amount ? som(x.amount) : "—") + "</b></div>" }).join("") + "</div>" : '<p class="mut" style="margin:0">Hali xarid yo\'q</p>');
+      if (tx.length) h += '<h3 style="margin:14px 0 6px;font-size:14px">Hamyon harakati</h3><div>' + tx.map(function (x) {
+        return '<div class="li"><span><b>' + esc(x.title || (x.kind === "topup" ? "To'ldirish" : x.kind)) + "</b><small>" + esc((PMN[x.method] || x.method || "") + " · " + dt(x.created_at)) + '</small></span><b style="color:var(--' + (x.amount > 0 ? "ok" : "tx") + ')">' + (x.amount > 0 ? "+" : "") + som(x.amount) + "</b></div>" }).join("") + "</div>";
+      box.innerHTML = h;
+    }).catch(function (e) { var bx = $("#ubill"); if (bx) bx.innerHTML = '<h2>To\'lovlar va tariflar</h2><div class="mut">' + esc(errText(e)) + "<br><small>Supabase'da app_update_24.sql ishga tushirilganini tekshiring.</small></div>" });
+  }
+  /* Paket / tarif berish oynasi */
+  function grantDlg(uid) {
+    var ls = (UBILL && UBILL.listings) || [], sel = null;
+    var d = document.createElement("div"); d.className = "dlg";
+    d.innerHTML = '<div class="in" role="dialog" aria-modal="true" aria-labelledby="pg-t" style="max-width:520px;max-height:90vh;overflow:auto"><h2 id="pg-t">Paket berish</h2><p>Foydalanuvchiga pulsiz beriladi. Xaridlar tarixida «sovg\'a» deb ko\'rinadi, daromadga qo\'shilmaydi.</p>' +
+      PCAT.map(function (g) { return '<h3 style="margin:14px 0 6px;font-size:13px;color:var(--tx2);font-weight:600">' + esc(g[0]) + "</h3>" + g[1].map(function (p) {
+        return '<label class="li" style="cursor:pointer;gap:12px"><input type="radio" name="pc" value="' + p[0] + '" style="width:18px;height:18px;accent-color:var(--acc)"><span style="flex:1;min-width:0"><b>' + esc(p[1]) + "</b><small>" + esc(p[2]) + '</small></span><span class="mut" style="font-size:13px">' + num(p[3]) + "</span></label>" }).join("") }).join("") +
+      '<label class="field" id="pgl" style="margin-top:14px;display:none">Qaysi e\'longa<select>' + (ls.length ? ls.map(function (l) { return '<option value="' + l.id + '">' + esc("№ " + l.id + " · " + l.title + (l.status === "pending" ? " (moderatsiyada)" : "")) + "</option>" }).join("") : '<option value="">Faol e\'lon yo\'q</option>') + "</select></label>" +
+      '<label class="field" style="margin-top:12px">Izoh (faqat adminlarga)<textarea maxlength="200" placeholder="Masalan: aksiya, kompensatsiya"></textarea></label>' +
+      '<div class="acts"><button class="btn soft" type="button" data-x="0">Bekor qilish</button><button class="btn pri" type="button" data-x="1" disabled>Berish</button></div></div>';
+    document.body.appendChild(d);
+    var okb = $('[data-x="1"]', d), lw = $("#pgl", d), lsel = $("select", lw);
+    function upd() { var need = sel && PNEED[sel]; lw.style.display = need ? "" : "none"; okb.disabled = !sel || (need && !lsel.value) }
+    d.addEventListener("change", function (e) { if (e.target.name === "pc") { sel = e.target.value; upd() } });
+    function done() { d.remove(); document.removeEventListener("keydown", key) }
+    function key(e) { if (e.key === "Escape") done() }
+    document.addEventListener("keydown", key);
+    d.addEventListener("click", function (e) {
+      if (e.target === d) return done();
+      var x = e.target.closest("[data-x]"); if (!x) return;
+      if (x.dataset.x === "0") return done();
+      if (okb.disabled) return; okb.disabled = true; okb.textContent = "Berilmoqda…";
+      rpc("admin_grant_product", { p_user: uid, p_code: sel, p_listing: PNEED[sel] ? +lsel.value : null, p_note: $("textarea", d).value.trim() })
+        .then(function (r) { done(); toast(r.title + " berildi" + (r.valid_until ? " · " + dOnly(r.valid_until) + " gacha" : "")); userBill(uid) })
+        .catch(function (e) { okb.disabled = false; okb.textContent = "Berish"; showErr(e) });
+    });
+  }
+
   /* ---------- 3. Foydalanuvchi profili ---------- */
   function userPage(id) {
     root.innerHTML = shell("users", '<div class="loading">Yuklanmoqda…</div>');
@@ -454,13 +513,14 @@
         '<div class="row" style="gap:8px">' + (u.blocked ? '<span class="b bad">Bloklangan</span>' : '<span class="b ok">Faol</span>') +
         (u.role ? '<span class="b acc">' + esc(ROLE[u.role] || u.role) + "</span>" : "") + (dv.platform ? '<span class="b mut">' + esc(PLAT[dv.platform]) + "</span>" : "") +
         (dv.lang ? '<span class="b mut">' + esc(LANGN[dv.lang]) + " tili</span>" : "") + "</div></div>" +
-        '<div class="row"><button class="btn soft" type="button" data-act="grant">' + ic("money", 18) + "Hamyonga qo'shish</button><button class=\"btn soft\" type=\"button\" data-act=\"warn\">" + ic("alert", 18) + "Ogohlantirish</button>" +
+        '<div class="row"><button class="btn soft" type="button" data-act="pgrant">' + ic("plus", 18) + "Paket berish</button><button class=\"btn soft\" type=\"button\" data-act=\"grant\">" + ic("money", 18) + "Hamyonga qo'shish</button><button class=\"btn soft\" type=\"button\" data-act=\"warn\">" + ic("alert", 18) + "Ogohlantirish</button>" +
         '<button class="btn bad" type="button" data-act="block" data-v="' + (u.blocked ? 0 : 1) + '">' + ic("ban", 18) + (u.blocked ? "Blokdan chiqarish" : "Bloklash") + "</button>" +
         /* VAQTINCHA: sinov profillarini tozalash (app_update_8.sql). Kerak bo'lmaganda olib tashlanadi. */
         (ME && ME.role === "developer" ? '<button class="btn bad" type="button" data-act="purge">' + ic("trash", 18) + "Butunlay o'chirish</button>" : "") + "</div></section>";
       h += '<section class="stat4" aria-label="E\'lonlar">' + [["Jami e'lonlar", total, ""], ["Faol", ls.active, "ok"], ["Moderatsiyada", ls.pending, "warn"], ["Rad etilgan", ls.rejected, "bad"], ["Arxivda", ls.archived, ""]].map(function (x) {
         return "<div><span>" + x[0] + '</span><b style="' + (x[2] ? "color:var(--" + x[2] + ")" : "") + '">' + num(x[1] || 0) + "</b></div>";
       }).join("") + "</section>";
+      h += '<section class="card" id="ubill" style="margin-bottom:16px"><h2>To\'lovlar va tariflar</h2><div class="mut">Yuklanmoqda…</div></section>';
       var ints = Array.isArray(u.interests) ? u.interests : [];
       h += '<div class="grid2"><section class="card"><h2>Asosiy ma\'lumotlar</h2><dl class="kv">' +
         "<dt>ID</dt><dd class=\"mono\">" + esc(u.id) + "</dd>" +
@@ -494,6 +554,7 @@
         return '<div class="tl"><i></i><span><b style="font-weight:500">' + esc(ACT[g.action] || g.action) + (why ? ": " + esc(why) : "") + "</b><small>" + esc(g.actor || "—") + "</small></span><time>" + dt(g.created_at) + "</time></div>";
       }).join("") + "</div>" : '<p class="mut" style="margin:0">Hali admin harakati yo\'q</p>') + "</section>";
       root.innerHTML = shell("users", h);
+      userBill(id);
       $("#nf").addEventListener("submit", function (e) {
         e.preventDefault(); var b = this.b.value.trim(); if (!b) return;
         rpc("admin_add_note", { p_id: id, p_body: b }).then(function () { toast("Izoh saqlandi."); userPage(id) }).catch(showErr);
@@ -584,7 +645,7 @@
       var h = (fm === true || fm === false ? '<section class="card" style="margin-bottom:16px;display:flex;flex-direction:row;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;min-height:0' + (fm ? ';border:1px solid var(--ok)' : '') + '"><div style="flex:1 1 300px;min-width:0"><h2 style="margin:0 0 6px;display:flex;align-items:center;gap:8px">' +
           (fm ? 'Bepul davr <span class="b ok">Yoqilgan</span>' : 'Pullik rejim <span class="b acc">Yoqilgan</span>') + '</h2><span class="mut" style="font-size:14px">' +
           (fm ? "Ilovada tariflar, paketlar, hamyon va reklama yashirilgan. Har bir foydalanuvchi 3 tagacha e'lon joylaydi va har bir e'lonni 5 martagacha bepul ko'taradi. To'lovlar qabul qilinmaydi."
-              : "Ilovada tariflar, paketlar, hamyon va reklama ko'rinadi. Bepul limit — 1 ta e'lon.") + "</span></div>" +
+              : "Ilovada tariflar, paketlar, hamyon va reklama ko'rinadi. Bepul limit — 3 ta e'lon; ko'proq uchun Rieltor tariflari.") + "</span></div>" +
           (dev ? '<button class="btn ' + (fm ? "pri" : "soft") + '" type="button" data-act="free" data-v="' + (fm ? 0 : 1) + '">' + (fm ? "Pullik rejimni yoqish" : "Bepul davrni yoqish") + "</button>" : "") + "</section>" : "") +
         (r.test ? '<div class="card" style="border:1px solid var(--warn,#f5a623);margin-bottom:16px"><b>Sinov rejimi yoqilgan.</b> Click va Payme to\'lovlari haqiqiy pul yechmasdan «muvaffaqiyatli» hisoblanadi. Ular quyida «sinov» belgisi bilan ko\'rsatiladi.</div>' : "") +
         '<div class="seg" role="group" aria-label="Davr" style="margin-bottom:16px">' + [7, 30, 90, 365].map(function (p) {
@@ -1138,12 +1199,13 @@
     if (d.act === "free") {
       var fon = d.v === "1";
       ask(fon ? { title: "Bepul davrni yoqish", text: "Ilovada pullik xizmatlar yashiriladi: har bir foydalanuvchi 3 tagacha e'lon joylaydi va har bir e'lonni 5 martagacha bepul ko'taradi. To'lovlar qabul qilinmaydi.", ok: "Yoqish" }
-              : { title: "Pullik rejimni yoqish", text: "Ilovada tariflar, paketlar, hamyon va reklama qaytadi. Bepul limit 1 ta e'longa tushadi; bepul davrda joylangan e'lonlar faol qoladi. Foydalanuvchilar ilovani keyingi ochishda o'zgarishni ko'radi.", ok: "Pullik rejimni yoqish" }).then(function (v) {
+              : { title: "Pullik rejimni yoqish", text: "Ilovada tariflar, paketlar, hamyon va reklama qaytadi. Bepul limit 3 ta e'lon bo'lib qoladi (ko'proq — Rieltor tariflari orqali); bepul davrda joylangan e'lonlar faol qoladi. Foydalanuvchilar ilovani keyingi ochishda o'zgarishni ko'radi.", ok: "Pullik rejimni yoqish" }).then(function (v) {
         if (!v) return;
         rpc("admin_set_free_mode", { p_on: fon }).then(function () { toast(fon ? "Bepul davr yoqildi." : "Pullik rejim yoqildi."); revenuePage() }).catch(showErr);
       });
       return;
     }
+    if (d.act === "pgrant") { grantDlg(uid); return }
     if (d.act === "grant") {
       ask({ title: "Hamyonga qo'shish", text: "Summa foydalanuvchi hamyoniga qo'shiladi (manfiy son — yechiladi).", input: "Summa, so'm", ph: "Masalan: 50000", required: true, ok: "Qo'shish" }).then(function (v) {
         var n = Math.round(Number(String(v || "").replace(/[^0-9-]/g, ""))); if (!v) return; if (!n) { toast("Summani raqam bilan kiriting."); return }
