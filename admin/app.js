@@ -889,15 +889,25 @@
     var free = fm === true, test = db && db.test;
     var clicks = +T.inline_link_clicks || 0, imp = +T.impressions || 0;
     var installs = act(T, ["mobile_app_install", "app_install", "omni_app_install"]);
+    /* Faqat Meta reklamaga bog'lagan natijalar (ilovadagi Meta SDK hodisalari): ro'yxatdan o'tish va e'lon joylash.
+       Meta bir natijani bir necha nomda qaytaradi (omni_…, app_custom_event.…) — eng kattasi olinadi, qo'shilmaydi */
+    function actMax(r, rx) { var v = 0; (r && r.actions || []).forEach(function (x) { if (rx.test(x.action_type)) v = Math.max(v, +x.value || 0) }); return v }
+    var RXU = /complete_registration/, RXL = /submit_application/;
+    var mu = actMax(T, RXU), ml = actMax(T, RXL), org = Math.max(0, nu - mu);
     var per = function (n) { return n && sp ? (spS ? som(Math.round(spS / n)) : "") + ' <span class="mut">· ' + usd(spU / n) + "</span>" : "—" };
     var h = "";
     if (m.warn && m.warn.length) h += '<div class="note" role="note" style="margin-bottom:16px">' + ic("alert", 18) + "<span>Ba'zi ma'lumotlarni Meta bermadi: " + esc(m.warn.join(" · ")) + "</span></div>";
 
+    /* foydalanuvchilar: jami → o'zi kelganlar → Meta Ads'dan */
+    h += '<section class="kpis k3" aria-label="Yangi foydalanuvchilar" style="margin-bottom:16px">' +
+      kpi("Yangi foydalanuvchilar", num(nu), '<span class="s">davrda ro\'yxatdan o\'tganlar (hammasi)</span>') +
+      kpi("O'zi kelganlar", num(org), '<span class="s">reklamasiz: qidiruv, tanishlar, Telegram</span>') +
+      kpi("Meta Ads'dan", '<span style="color:var(--acc)">' + num(mu) + "</span>", '<span class="s">' + (mu ? "1 ta foydalanuvchi: " + per(mu) : "Meta hali ro'yxatdan o'tishni reklamaga bog'lamagan") + "</span>") +
+      "</section>";
     h += '<section class="kpis" aria-label="Asosiy ko\'rsatkichlar">' +
       kpi("Reklama sarfi", usd(spU), '<span class="s">' + (rt || cur === "UZS" ? "≈ " + som(Math.round(spS)) : "Dollar kursi olinmadi") +
         (m.budget && m.budget.daily ? " · kunlik byudjet " + usd(toU(m.budget.daily, cur, rt)) + " (" + m.budget.n + " ta faol)" : "") + "</span>") +
-      kpi("Yangi foydalanuvchilar", num(nu), '<span class="s">1 ta foydalanuvchi: ' + per(nu) + "</span>") +
-      kpi("Yangi e'lonlar", num(nl), '<span class="s">1 ta e\'lon: ' + per(nl) + "</span>") +
+      kpi("Reklama orqali e'lonlar", num(ml), '<span class="s">' + (ml ? "1 ta e'lon: " + per(ml) : "Meta hali e'lonni reklamaga bog'lamagan") + "</span>") +
       kpi("Pullik xizmatlar tushumi", num(rev) + ' <small style="font-size:15px;font-weight:600">so\'m</small>',
         free ? '<span class="s">Bepul davr — tariflar o\'chirilgan, tushum kutilmaydi</span>'
           : '<span class="s ' + (rev - spS >= 0 && rev ? "up" : "") + '">' + (spS ? "ROAS " + Math.round(rev / spS * 100) + "% · " + (rev - spS >= 0 ? "foyda " : "zarar ") + som(Math.abs(Math.round(rev - spS))) : "") +
@@ -905,7 +915,9 @@
       "</section>";
 
     /* kunlik grafik: sarf, foydalanuvchilar, e'lonlar — har biri o'z shkalasida */
-    var md = {}; (m.daily || []).forEach(function (x) { md[x.date_start] = toU(+x.spend || 0, cur, rt) });
+    var md = {}, mdu = {}, mdl = {}, hasA = (m.daily || []).some(function (x) { return x.actions });
+    (m.daily || []).forEach(function (x) { md[x.date_start] = toU(+x.spend || 0, cur, rt); mdu[x.date_start] = actMax(x, RXU); mdl[x.date_start] = actMax(x, RXL) });
+    days = days.map(function (x) { return { day: x.day, users: hasA ? mdu[x.day] || 0 : 0, listings: hasA ? mdl[x.day] || 0 : 0 } });
     var mx = { s: 0, u: 0, l: 0 }; days.forEach(function (x) { mx.s = Math.max(mx.s, md[x.day] || 0); mx.u = Math.max(mx.u, x.users); mx.l = Math.max(mx.l, x.listings) });
     var every = innerWidth < 700 ? Math.max(1, Math.ceil(days.length / 6)) : days.length > 45 ? 14 : days.length > 31 ? 7 : days.length > 14 ? 3 : 1;
     var chart = days.length ? '<div class="chart" role="img" aria-label="Kunlar bo\'yicha sarf va natija">' + days.map(function (x) {
@@ -917,8 +929,7 @@
     /* voronka */
     var FN = [["Reklamani ko'rdi", imp, "Meta"], ["Havolani bosdi", clicks, "Meta"]];
     if (installs) FN.push(["Ilovani o'rnatdi", installs, "Meta"]);
-    FN.push(["Ro'yxatdan o'tdi", nu, "Kaleet"], ["E'lon joyladi", nl, "Kaleet"]);
-    if (!free) FN.push(["Xizmat sotib oldi", nb, "Kaleet"]);
+    FN.push(["Ro'yxatdan o'tdi", mu, "Meta"], ["E'lon joyladi", ml, "Meta"]);
     var f0 = FN[0][1] || 1;
     var fnl = FN.map(function (x, i) {
       var p = i ? (FN[i - 1][1] ? pcs(x[1] / FN[i - 1][1] * 100) + "%" : "—") : "";
@@ -927,8 +938,8 @@
     }).join("");
 
     h += '<div class="split"><section class="card"><div class="ch"><div><h2>Sarf va natija</h2><span>' + dmy(g.s) + " – " + dmy(g.u) + "</span></div></div>" +
-      '<div class="lg"><span><i style="background:var(--acc)"></i>Reklama sarfi</span><span><i style="background:var(--tx)"></i>Yangi foydalanuvchilar</span><span><i style="background:var(--ok)"></i>Yangi e\'lonlar</span></div>' + chart + "</section>" +
-      '<section class="card"><h2>Voronka</h2>' + fnl + '<span class="mut" style="font-size:12px">«Kaleet» bosqichlari davrdagi barcha yangi foydalanuvchi va e\'lonlarni sanaydi — o\'zi kelganlar ham kiradi.</span></section></div>';
+      '<div class="lg"><span><i style="background:var(--acc)"></i>Reklama sarfi</span>' + (hasA ? '<span><i style="background:var(--tx)"></i>Meta\'dan ro\'yxatdan o\'tganlar</span><span><i style="background:var(--ok)"></i>Reklama orqali e\'lonlar</span>' : "") + "</div>" + chart + "</section>" +
+      '<section class="card"><h2>Voronka</h2>' + fnl + '<span class="mut" style="font-size:12px">Hammasi faqat reklamadan: Meta reklamani ko\'rgan yoki bosgan odamning keyingi harakatini (bosgandan 7 kun, ko\'rgandan 1 kun ichida) reklamaga bog\'laydi. iPhone\'da kuzatuvga ruxsat bermaganlar uchun Meta raqamni taxminiy hisoblaydi.</span></section></div>';
 
     h += '<section class="minis" aria-label="Meta ko\'rsatkichlari">' +
       mini("Ko'rsatildi", num(imp)) + mini("Qamrov (odam)", num(+T.reach || 0)) + mini("Chastota", pcs(+T.frequency || 0, 2)) +
@@ -944,7 +955,8 @@
       var s = toU(+x.spend || 0, cur, rt), c = +x.inline_link_clicks || 0;
       return '<div class="adrow">' + (thumb != null ? (thumb ? '<img src="' + esc(thumb) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<span class="adth">' + ic("photo", 18) + "</span>") : "") +
         '<span class="adn"><b>' + esc(name || "—") + "</b><small>" + st(x.status) + " " + num(+x.impressions || 0) + " ko'rsatish · " + num(c) + " bosish" +
-        (x.inline_link_click_ctr ? " · CTR " + pcs(+x.inline_link_click_ctr, 2) + "%" : "") + (c ? " · 1 bosish " + usd(s / c) : "") + "</small></span><b class=\"nw\">" + usd(s) + "</b></div>";
+        (x.inline_link_click_ctr ? " · CTR " + pcs(+x.inline_link_click_ctr, 2) + "%" : "") + (c ? " · 1 bosish " + usd(s / c) : "") +
+        (actMax(x, RXU) ? " · <b style=\"color:var(--tx)\">" + num(actMax(x, RXU)) + " ro'yxat</b> (" + usd(s / actMax(x, RXU)) + ")" : "") + (actMax(x, RXL) ? " · " + num(actMax(x, RXL)) + " e'lon" : "") + "</small></span><b class=\"nw\">" + usd(s) + "</b></div>";
     }
     h += '<div class="grid2"><section class="card"><div class="ch"><h2>Kampaniyalar</h2><span>' + cs.length + " ta</span></div>" +
       (cs.length ? cs.map(function (c) { return row(c, c.campaign_name, null) }).join("") : '<div class="empty">Bu davrda kampaniya sarfi yo\'q</div>') + "</section>" +
