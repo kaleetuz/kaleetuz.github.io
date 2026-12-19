@@ -121,6 +121,7 @@
     alert: '<path d="M12 3 2 21h20L12 3ZM12 10v5M12 18h.01"/>',
     refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
+    tag: '<path d="M3.5 12.6V4.5a1 1 0 0 1 1-1h8.1l7.9 7.9a1.4 1.4 0 0 1 0 2L13.4 20.5a1.4 1.4 0 0 1-2 0z"/><circle cx="8.3" cy="8.3" r="1.5"/>',
     money: '<rect x="3" y="6" width="18" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.5"/><path d="M6.5 9.5v5M17.5 9.5v5"/>',
     trash: '<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/>',
     check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
@@ -295,7 +296,7 @@
       '<nav class="nav" aria-label="Asosiy menyu">' +
       a("stats", "#/", "stats", "Statistika") + a("users", "#/users", "users", "Foydalanuvchilar") +
       a("listings", "#/listings", "home", "E'lonlar", (NAVC.pending || 0) + (NAVC.review || 0)) + a("post", "#/post", "plus", "E'lon qo'shish") + a("reports", "#/reports", "flag", "Shikoyatlar", NAVC.reports) +
-      a("revenue", "#/revenue", "money", "Daromad") +
+      a("revenue", "#/revenue", "money", "Daromad") + (dev ? a("prices", "#/prices", "tag", "Narxlar") : "") +
       (dev ? a("ads", "#/ads", "ads", "Reklama") + a("roadmap", "#/roadmap", "map", "Roadmap") + a("admins", "#/admins", "shield", "Adminlar") : "") + "</nav>" +
       '<div class="me">' + av("av", "", ME && (ME.name || ME.login)) + '<span class="who"><b>' + esc(ME && (ME.name || ME.login) || "") +
       "</b><small>" + (dev ? "Dasturchi" : "Moderator") + "</small></span>" +
@@ -584,6 +585,111 @@
     });
   }
 
+
+  /* ---------- Narxlar: narx, chegirma, ko'rinish (faqat dasturchi) ---------- */
+  var PGRP = { promo: "Reklama to'plamlari", svc: "Alohida xizmatlar", plan: "Rieltor tariflari (30 kun)", other: "Boshqa" };
+  function ymd(x) { if (!x) return ""; var d = new Date(x); return isNaN(d) ? "" : d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) }
+  function sumFmt(n) { return num(Math.round(n)) + " so'm" }
+  function discPrice(p, d) { if (!d) return p; return d.kind === "pct" ? Math.round(p * (100 - d.value) / 100 / 100) * 100 : Math.min(p, d.value) }
+  function discPct(p, d) { var n = discPrice(p, d); return p ? Math.round((p - n) / p * 100) : 0 }
+  function discLive(d) { if (!d) return false; var t = Date.now(); return (!d.from || Date.parse(d.from) <= t) && (!d.until || Date.parse(d.until) > t) }
+  function pricesPage() {
+    root.innerHTML = shell("prices", header("Narxlar", "Reklama to'plamlari va rieltor tariflari: narx, chegirma, ilovada ko'rinishi") + '<div id="prb"><div class="card empty">Yuklanmoqda…</div></div>');
+    rpc("admin_products").then(function (list) {
+      if (route().name !== "prices") return;
+      var by = {}; (list || []).forEach(function (x) { (by[x.grp] = by[x.grp] || []).push(x) });
+      $("#prb").innerHTML = ["promo", "plan", "svc", "other"].filter(function (g) { return by[g] }).map(function (g) {
+        return '<h2 style="margin:22px 4px 10px;font-size:15px;color:var(--tx2);font-weight:600">' + esc(PGRP[g]) + '</h2><section class="card flush"><div class="tw"><table><thead><tr><th>Mahsulot</th><th>Narx</th><th>Chegirma</th><th>Ilovada</th><th></th></tr></thead><tbody>' +
+          by[g].map(function (x) {
+            var d = x.disc, live = discLive(d), np = discPrice(x.price, d);
+            return '<tr><td><b>' + esc(x.title) + '</b><div class="mut" style="font-size:13px;margin-top:2px">' + esc(x.descr || "") + "</div></td>" +
+              '<td class="nw">' + (d && live ? '<s class="mut" style="font-size:13px">' + sumFmt(x.price) + '</s><br><b>' + sumFmt(np) + "</b>" : "<b>" + sumFmt(x.price) + "</b>") + "</td>" +
+              '<td class="nw">' + (d ? '<span class="b ' + (live ? "ok" : "mut") + '">−' + discPct(x.price, d) + "%</span>" +
+                '<div class="mut" style="font-size:12px;margin-top:4px">' + (d.kind === "price" ? "Yangi narx · " : "Foiz · ") + (d.until ? dOnly(d.until) + " gacha" : "muddatsiz") + (live ? "" : " · boshlanmagan") + "</div>" : '<span class="mut">—</span>') + "</td>" +
+              '<td class="nw">' + (x.hidden ? '<span class="b mut">Yashirilgan</span>' : '<span class="b ok">Ko\'rinadi</span>') + "</td>" +
+              '<td class="nw" style="text-align:right"><button type="button" class="btn soft" data-pedit="' + esc(x.code) + '">' + ic("edit", 16) + "Tahrirlash</button></td></tr>";
+          }).join("") + "</tbody></table></div></section>";
+      }).join("") + '<p class="mut" style="font-size:13px;margin:12px 4px 0">Narx va chegirma faqat yangi xaridlarga ta\'sir qiladi. To\'lov paytida narx serverda qayta hisoblanadi. Yashirilgan mahsulotni ilovada ko\'rib ham, sotib olib ham bo\'lmaydi.</p>';
+      PRODS = list || [];
+    }).catch(showErr);
+  }
+  var PRODS = [];
+  document.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("[data-pedit]"); if (b) prodDlg(b.dataset.pedit) });
+  /* Chegirma maydonlari (umumiy va shaxsiy oynada bir xil) */
+  function discFields(st) {
+    return '<div class="field">Chegirma<div class="seg" role="group" aria-label="Chegirma turi">' + [["none", "Yo'q"], ["pct", "Foiz"], ["price", "Yangi narx"]].filter(function (x) { return st.noNone ? x[0] !== "none" : true }).map(function (x) {
+        return '<button type="button" data-dk="' + x[0] + '" class="' + (st.kind === x[0] ? "on" : "") + '" aria-pressed="' + (st.kind === x[0]) + '">' + x[1] + "</button>" }).join("") + "</div></div>" +
+      (st.kind === "none" ? "" : '<label class="field">' + (st.kind === "pct" ? "Chegirma, %" : "Yangi narx, so'm") + '<input id="dv" inputmode="numeric" value="' + esc(st.value || "") + '" placeholder="' + (st.kind === "pct" ? "Masalan: 20" : "Masalan: 149 900") + '"></label>' +
+        '<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px"><label class="field">Boshlanishi<input type="date" id="dfrom" value="' + esc(st.from || "") + '"></label><label class="field">Tugashi<input type="date" id="duntil" value="' + esc(st.until || "") + '"></label></div>');
+  }
+  function prevLine(price, st) {
+    if (st.kind === "none" || !st.value) return '<div class="li" style="background:var(--page);border-radius:12px;padding:12px 14px"><span class="mut">Ilovada:</span>&nbsp;<b>' + sumFmt(price) + "</b></div>";
+    var d = { kind: st.kind, value: +String(st.value).replace(/\D/g, "") }, n = discPrice(price, d);
+    return '<div class="li" style="background:var(--page);border-radius:12px;padding:12px 14px;gap:8px"><span class="mut">Ilovada:</span><s class="mut">' + sumFmt(price) + "</s>→<b>" + sumFmt(n) + '</b><span class="b ok">−' + discPct(price, d) + "%</span></div>";
+  }
+  function prodDlg(code) {
+    var x = PRODS.find(function (p) { return p.code === code }); if (!x) return;
+    var st = { price: x.price, hidden: !!x.hidden, kind: x.disc ? x.disc.kind : "none", value: x.disc ? x.disc.value : "", from: x.disc ? ymd(x.disc.from) : "", until: x.disc ? ymd(x.disc.until) : "" };
+    var d = document.createElement("div"); d.className = "dlg";
+    function draw() {
+      d.innerHTML = '<div class="in" role="dialog" aria-modal="true" aria-labelledby="pe-t" style="max-width:480px;max-height:92vh;overflow:auto"><h2 id="pe-t">' + esc(x.title) + "</h2><p>" + esc(x.descr || "") + "</p>" +
+        '<label class="field">Narx, so\'m<input id="pp" inputmode="numeric" value="' + num(st.price) + '"></label>' +
+        '<label class="li" style="cursor:pointer;gap:12px;background:var(--page);border-radius:12px;padding:12px 14px"><input type="checkbox" id="phid"' + (st.hidden ? "" : " checked") + ' style="width:18px;height:18px;accent-color:var(--acc)"><span style="flex:1"><b>Ilovada ko\'rsatish</b><small>O\'chirilsa, mahsulot ilovada chiqmaydi va sotilmaydi</small></span></label>' +
+        discFields(st) + prevLine(+String(st.price).replace(/\D/g, ""), st) +
+        '<div class="acts"><button class="btn soft" type="button" data-x="0">Bekor qilish</button><button class="btn pri" type="button" data-x="1">Saqlash</button></div></div>';
+    }
+    draw(); document.body.appendChild(d);
+    d.addEventListener("input", function (e) { var t = e.target;
+      if (t.id === "pp") st.price = t.value; if (t.id === "dv") st.value = t.value; if (t.id === "dfrom") st.from = t.value; if (t.id === "duntil") st.until = t.value;
+      if (t.id === "pp" || t.id === "dv") { var box = d.querySelector(".acts").previousElementSibling; box.outerHTML = prevLine(+String(st.price).replace(/\D/g, ""), st) } });
+    d.addEventListener("change", function (e) { if (e.target.id === "phid") st.hidden = !e.target.checked });
+    d.addEventListener("click", function (e) {
+      if (e.target === d) return d.remove();
+      var k = e.target.closest("[data-dk]"); if (k) { st.kind = k.dataset.dk; draw(); return }
+      var b = e.target.closest("[data-x]"); if (!b) return; if (b.dataset.x === "0") return d.remove();
+      var price = +String(st.price).replace(/\D/g, ""), val = +String(st.value).replace(/\D/g, "");
+      if (!price) return toast("Narxni kiriting");
+      if (st.kind === "pct" && !(val >= 1 && val <= 90)) return toast("Chegirma 1% dan 90% gacha bo'lishi kerak");
+      if (st.kind === "price" && !(val > 0 && val < price)) return toast("Yangi narx asosiy narxdan kam bo'lishi kerak");
+      b.disabled = true; b.textContent = "Saqlanmoqda…";
+      rpc("admin_product_save", { p_code: code, p_price: price, p_hidden: st.hidden, p_disc_kind: st.kind === "none" ? null : st.kind, p_disc_value: st.kind === "none" ? null : val,
+        p_from: st.kind !== "none" && st.from ? st.from : null, p_until: st.kind !== "none" && st.until ? st.until : null })
+        .then(function () { d.remove(); toast("Saqlandi"); pricesPage() }).catch(function (e) { b.disabled = false; b.textContent = "Saqlash"; showErr(e) });
+    });
+  }
+  /* Shaxsiy chegirma: foydalanuvchi profilidagi «Chegirma berish» */
+  function udiscDlg(uid, uname) {
+    var st = { code: "", kind: "pct", value: "", until: "", uses: "1" }, list = null;
+    var d = document.createElement("div"); d.className = "dlg";
+    function draw() {
+      var base = (PRODS.find(function (p) { return p.code === st.code }) || {}).price || 0;
+      d.innerHTML = '<div class="in" role="dialog" aria-modal="true" aria-labelledby="ud-t" style="max-width:480px;max-height:92vh;overflow:auto"><h2 id="ud-t">Chegirma berish</h2><p>' + esc(uname || "Foydalanuvchi") + ' uchun shaxsiy chegirma. Faqat shu foydalanuvchi ko\'radi; umumiy chegirma bilan qo\'shilmaydi — arzonrog\'i qo\'llanadi.</p>' +
+        (list && list.length ? '<div class="field">Faol chegirmalar' + list.map(function (u) { return '<div class="li" style="background:var(--page);border-radius:12px;padding:10px 14px;gap:10px"><span style="flex:1"><b>' + esc(u.title) + '</b><small>' + (u.kind === "pct" ? "−" + u.value + "%" : sumFmt(u.value)) + " · " + (u.until ? dOnly(u.until) + " gacha" : "muddatsiz") + " · " + u.left + " marta qoldi</small></span><button type=\"button\" class=\"btn soft\" data-udel=\"" + u.id + '">Bekor qilish</button></div>' }).join("") + "</div>" : "") +
+        '<label class="field">Mahsulot<select id="ucode"><option value="">Tanlang</option><option value="*"' + (st.code === "*" ? " selected" : "") + '>Barcha mahsulotlar</option>' + PRODS.map(function (p) { return '<option value="' + esc(p.code) + '"' + (st.code === p.code ? " selected" : "") + ">" + esc(p.title) + " · " + num(p.price) + "</option>" }).join("") + "</select></label>" +
+        discFields({ kind: st.kind, value: st.value, noNone: 1 }).replace(/<div style="display:grid[\s\S]*$/, "") +
+        '<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px"><label class="field">Amal qiladi<input type="date" id="uuntil" value="' + esc(st.until) + '"></label><label class="field">Necha marta<input id="uuses" inputmode="numeric" value="' + esc(st.uses) + '"></label></div>' +
+        '<div id="upv">' + (st.code && st.code !== "*" ? prevLine(base, st) : "") + "</div>" +
+        '<div class="acts"><button class="btn soft" type="button" data-x="0">Bekor qilish</button><button class="btn pri" type="button" data-x="1"' + (st.code && st.value ? "" : " disabled") + ">Berish</button></div></div>";
+    }
+    function load() { return Promise.all([PRODS.length ? PRODS : rpc("admin_products").then(function (l) { PRODS = l || []; return PRODS }), rpc("admin_user_discounts", { p_user: uid }).then(function (l) { list = l || [] })]).then(draw) }
+    draw(); document.body.appendChild(d); load().catch(showErr);
+    d.addEventListener("input", function (e) { var t = e.target; if (t.id === "dv") st.value = t.value; if (t.id === "uuntil") st.until = t.value; if (t.id === "uuses") st.uses = t.value;
+      var pv = $("#upv", d), base = (PRODS.find(function (p) { return p.code === st.code }) || {}).price || 0; if (pv) pv.innerHTML = st.code && st.code !== "*" ? prevLine(base, st) : "";
+      var ok = $('[data-x="1"]', d); if (ok) ok.disabled = !(st.code && st.value) });
+    d.addEventListener("change", function (e) { if (e.target.id === "ucode") { st.code = e.target.value; draw() } });
+    d.addEventListener("click", function (e) {
+      if (e.target === d) return d.remove();
+      var k = e.target.closest("[data-dk]"); if (k) { st.kind = k.dataset.dk; draw(); return }
+      var del = e.target.closest("[data-udel]"); if (del) { rpc("admin_user_discount_cancel", { p_id: +del.dataset.udel }).then(function () { toast("Chegirma bekor qilindi"); load() }).catch(showErr); return }
+      var b = e.target.closest("[data-x]"); if (!b) return; if (b.dataset.x === "0") return d.remove(); if (b.disabled) return;
+      var val = +String(st.value).replace(/\D/g, ""), uses = Math.max(1, +String(st.uses).replace(/\D/g, "") || 1);
+      if (st.kind === "pct" && !(val >= 1 && val <= 100)) return toast("Chegirma 1% dan 100% gacha bo'lishi kerak");
+      b.disabled = true; b.textContent = "Berilmoqda…";
+      rpc("admin_user_discount_add", { p_user: uid, p_code: st.code, p_kind: st.kind, p_value: val, p_until: st.until || null, p_uses: uses })
+        .then(function () { d.remove(); toast("Chegirma berildi") }).catch(function (e) { b.disabled = false; b.textContent = "Berish"; showErr(e) });
+    });
+  }
+
   /* ---------- 3. Foydalanuvchi profili ---------- */
   function userPage(id) {
     root.innerHTML = shell("users", '<div class="loading">Yuklanmoqda…</div>');
@@ -597,7 +703,7 @@
         '<div class="row" style="gap:8px">' + (u.blocked ? '<span class="b bad">Bloklangan</span>' : '<span class="b ok">Faol</span>') +
         '<button type="button" class="b acc" data-role="' + esc(u.role || "") + '" style="border:0;cursor:pointer">' + esc(ROLE[u.role] || "Turi belgilanmagan") + " " + ic("edit", 13) + "</button>" + (dv.platform ? '<span class="b mut">' + esc(PLAT[dv.platform]) + "</span>" : "") +
         (dv.lang ? '<span class="b mut">' + esc(LANGN[dv.lang]) + " tili</span>" : "") + "</div></div>" +
-        '<div class="row"><button class="btn soft" type="button" data-act="pgrant">' + ic("plus", 18) + "Paket berish</button><button class=\"btn soft\" type=\"button\" data-act=\"grant\">" + ic("money", 18) + "Hamyonga qo'shish</button><button class=\"btn soft\" type=\"button\" data-act=\"warn\">" + ic("alert", 18) + "Ogohlantirish</button>" +
+        '<div class="row"><button class="btn soft" type="button" data-act="pgrant">' + ic("plus", 18) + "Paket berish</button><button class=\"btn soft\" type=\"button\" data-act=\"udisc\">" + ic("tag", 18) + "Chegirma berish</button><button class=\"btn soft\" type=\"button\" data-act=\"grant\">" + ic("money", 18) + "Hamyonga qo'shish</button><button class=\"btn soft\" type=\"button\" data-act=\"warn\">" + ic("alert", 18) + "Ogohlantirish</button>" +
         '<button class="btn bad" type="button" data-act="block" data-v="' + (u.blocked ? 0 : 1) + '">' + ic("ban", 18) + (u.blocked ? "Blokdan chiqarish" : "Bloklash") + "</button>" +
         /* VAQTINCHA: sinov profillarini tozalash (app_update_8.sql). Kerak bo'lmaganda olib tashlanadi. */
         (ME && ME.role === "developer" ? '<button class="btn bad" type="button" data-act="purge">' + ic("trash", 18) + "Butunlay o'chirish</button>" : "") + "</div></section>";
@@ -1400,6 +1506,7 @@
       return;
     }
     if (d.act === "pgrant") { grantDlg(uid); return }
+    if (d.act === "udisc") { udiscDlg(uid, ($(".prof h1") || {}).textContent); return }
     if (d.act === "more") { moreSheet(); return }
     if (d.role != null) { roleDlg(d.ruid || uid, d.role); return }
     if (d.dwx) { closeListing(); return }
@@ -1927,6 +2034,7 @@
     if (path === "/roadmap") return { name: "roadmap", params: params };
     if (path === "/ads") return { name: "ads", params: params };
     if (path === "/post") return { name: "post", params: params };
+    if (path === "/prices") return { name: "prices", params: params };
     return { name: "stats", params: params };
   }
   function render() {
@@ -1944,7 +2052,7 @@
     }
     if (r.name === "login") { location.hash = "#/"; return }
     window.scrollTo(0, 0);
-    ({ stats: statsPage, users: usersPage, listings: listingsPage, reports: reportsPage, admins: adminsPage, revenue: revenuePage, roadmap: roadmapPage, ads: adsPage, post: postPage }[r.name] || function () { userPage(r.id) })();
+    ({ stats: statsPage, users: usersPage, listings: listingsPage, reports: reportsPage, admins: adminsPage, revenue: revenuePage, roadmap: roadmapPage, ads: adsPage, post: postPage, prices: pricesPage }[r.name] || function () { userPage(r.id) })();
   }
   window.addEventListener("hashchange", render);
   render();
