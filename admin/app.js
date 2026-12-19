@@ -715,7 +715,6 @@
       var ints = Array.isArray(u.interests) ? u.interests : [];
       h += '<div class="grid2"><section class="card"><h2>Asosiy ma\'lumotlar</h2><dl class="kv">' +
         "<dt>ID</dt><dd><b style=\"font-size:17px\">" + esc(sidFmt(u.sid) || "—") + "</b>" + (u.sid ? '<div class="mut" style="font-size:12px;margin-top:4px">Pul, raqam yoki hisobga oid o\'zgarishdan oldin telefon raqamini ham tasdiqlating.</div>' : "") + "</dd>" +
-          "<dt>Texnik ID</dt><dd class=\"mono mut\" style=\"font-size:12px\">" + esc(u.id) + "</dd>" +
         "<dt>Telefon</dt><dd>" + (u.phone ? "+998 " + esc(u.phone) + (u.phone_confirmed ? " · tasdiqlangan" : " · tasdiqlanmagan") : "—") + "</dd>" +
         "<dt>Email</dt><dd>" + esc(u.email || "—") + "</dd>" +
         "<dt>Turi</dt><dd>" + esc(ROLE[u.role] || u.role || "—") + ' <button type="button" class="link" data-role="' + esc(u.role || "") + '" style="border:0;background:none;cursor:pointer;font:inherit">o\'zgartirish</button></dd>' +
