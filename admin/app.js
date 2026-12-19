@@ -455,10 +455,10 @@
   /* ---------- Pullik xizmatlar katalogi (app_update_24 bilan bir xil) ---------- */
   var PCAT = [
     ["Reklama to'plamlari (e'longa)", [["bundle_light", "Start", "TOP 7 kun · 3 ko'tarish", 49900], ["bundle_fast", "Tez sotish", "VIP 3 kun · TOP 10 kun · 5 ko'tarish", 129900], ["bundle_turbo", "Turbo", "VIP 15 kun · TOP 30 kun · 10 ko'tarish", 359900], ["bump", "Ko'tarish", "1 marta", 10000]]],
-    ["Rieltor tariflari (30 kun)", [["plan_start", "Rieltor 10", "10 ta faol e'lon · 10 ko'tarish", 79900], ["plan_pro", "Rieltor 30", "30 ta e'lon · 30 ko'tarish · rieltor sahifasi", 179900], ["plan_agency", "Rieltor 100", "100 ta e'lon · 100 ko'tarish · sahifa + VIP hoshiya", 549900]]],
+    ["Rieltor tariflari (30 kun)", [["plan_start", "Rieltor Lite", "10 ta faol e'lon · 10 ko'tarish", 79900], ["plan_pro", "Rieltor Pro", "30 ta e'lon · 30 ko'tarish · rieltor sahifasi", 179900], ["plan_agency", "Rieltor Max", "100 ta e'lon · 100 ko'tarish · sahifa + VIP hoshiya", 549900]]],
     ["Boshqa", [["slot", "Qo'shimcha e'lon joyi", "30 kun", 25000]]]];
   var PNEED = { bundle_light: 1, bundle_fast: 1, bundle_turbo: 1, bump: 1 };
-  var PLN = { start: "Rieltor 10", pro: "Rieltor 30", agency: "Rieltor 100" };
+  var PLN = { start: "Rieltor Lite", pro: "Rieltor Pro", agency: "Rieltor Max" };
   var UBILL = null;
   /* «Qayerdan keldi», «Test hisob», rieltor sahifasi (✓) — app_update_27 */
   var SRC = { "": "Belgilanmagan", ads: "Instagram reklamasi", telegram: "Telegram", friends: "Tanishlar", store: "App Store / Google Play", other: "Boshqa" };
@@ -472,7 +472,7 @@
         Object.keys(SRC).map(function (k) { return '<option value="' + k + '"' + (m.src === k ? " selected" : "") + ">" + SRC[k] + "</option>" }).join("") + "</select>" +
         '<small class="mut" style="display:block;margin-top:4px">Foydalanuvchi javobi: ' + esc(SRC[m.src_user] || "javob bermagan") + (m.src_admin ? " · admin o'zgartirgan" : "") + "</small></dd>" +
         '<dt>Test hisob</dt><dd><label style="display:inline-flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="utest"' + (m.test ? " checked" : "") + '> Statistikada hisoblanmasin</label></dd>' +
-        "<dt>Rieltor sahifasi</dt><dd>" + (on ? esc(PLN[m.rx_plan] || m.rx_plan) : '<span class="mut">Rieltor 30/100 tarifi yo\'q</span>') + "</dd>";
+        "<dt>Rieltor sahifasi</dt><dd>" + (on ? esc(PLN[m.rx_plan] || m.rx_plan) : '<span class="mut">Rieltor Pro / Max tarifi yo\'q</span>') + "</dd>";
       if (on || rx.ver) {
         h += "<dt>✓ belgi</dt><dd>" + (rx.ver === "ok" ? '<span class="b ok">Berilgan</span> ' : rx.ver === "wait" ? '<span class="b warn">Tekshiruvni kutyapti</span> ' : '<span class="b mut">Yo\'q</span> ') +
           '<button type="button" class="btn' + (rx.ver === "ok" ? "" : " pri") + '" data-rxv="' + (rx.ver === "ok" ? "0" : "1") + '" style="margin-left:6px">' + (rx.ver === "ok" ? "✓ ni olib tashlash" : "✓ berish") + "</button></dd>" +
