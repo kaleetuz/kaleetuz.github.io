@@ -917,17 +917,11 @@
   var REVP = 30;
   function revenuePage() {
     root.innerHTML = shell("revenue", header("Daromad", "Pullik xizmatlar va Kaleet hamyoni") + '<div id="rvb"><div class="card empty">Yuklanmoqda…</div></div>');
-    Promise.all([rpc("admin_revenue", { p_days: REVP }), rpc("admin_free_mode").catch(function () { return null })]).then(function (a) {
-      var r = a[0], fm = a[1];
+    rpc("admin_revenue", { p_days: REVP }).then(function (r) {
       if (route().name !== "revenue") return;
       var mx = 1; (r.days || []).forEach(function (x) { mx = Math.max(mx, x.amount) });
       var dev = ME && ME.role === "developer";
-      var h = (fm === true || fm === false ? '<section class="card" style="margin-bottom:16px;display:flex;flex-direction:row;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;min-height:0' + (fm ? ';border:1px solid var(--ok)' : '') + '"><div style="flex:1 1 300px;min-width:0"><h2 style="margin:0 0 6px;display:flex;align-items:center;gap:8px">' +
-          (fm ? 'Bepul davr <span class="b ok">Yoqilgan</span>' : 'Pullik rejim <span class="b acc">Yoqilgan</span>') + '</h2><span class="mut" style="font-size:14px">' +
-          (fm ? "Ilovada tariflar, paketlar, hamyon va reklama yashirilgan. Har bir foydalanuvchi 3 tagacha e'lon joylaydi va har bir e'lonni 5 martagacha bepul ko'taradi. To'lovlar qabul qilinmaydi."
-              : "Ilovada tariflar, paketlar, hamyon va reklama ko'rinadi. Bepul limit — 3 ta e'lon; ko'proq uchun Rieltor tariflari.") + "</span></div>" +
-          (dev ? '<button class="btn ' + (fm ? "pri" : "soft") + '" type="button" data-act="free" data-v="' + (fm ? 0 : 1) + '">' + (fm ? "Pullik rejimni yoqish" : "Bepul davrni yoqish") + "</button>" : "") + "</section>" : "") +
-        (r.test ? '<div class="card" style="border:1px solid var(--warn,#f5a623);margin-bottom:16px"><b>Sinov rejimi yoqilgan.</b> Click va Payme to\'lovlari haqiqiy pul yechmasdan «muvaffaqiyatli» hisoblanadi. Ular quyida «sinov» belgisi bilan ko\'rsatiladi.</div>' : "") +
+      var h = (r.test ? '<div class="card" style="border:1px solid var(--warn,#f5a623);margin-bottom:16px"><b>Sinov rejimi yoqilgan.</b> Click va Payme to\'lovlari haqiqiy pul yechmasdan «muvaffaqiyatli» hisoblanadi. Ular quyida «sinov» belgisi bilan ko\'rsatiladi.</div>' : "") +
         '<div class="seg" role="group" aria-label="Davr" style="margin-bottom:16px">' + [7, 30, 90, 365].map(function (p) {
           return '<button type="button" data-rper="' + p + '" class="' + (REVP === p ? "on" : "") + '" aria-pressed="' + (REVP === p) + '">' + (p === 365 ? "1 yil" : p + " kun") + "</button>" }).join("") + "</div>" +
         '<section class="stat4" style="margin-bottom:16px">' + kpi("Davr bo'yicha tushum", num(r.period) + ' <small style="font-size:15px;font-weight:600">so\'m</small>', '<span class="mut" style="font-size:13px">so\'nggi ' + REVP + " kun</span>") +
@@ -1003,14 +997,14 @@
       budLoad(force);
       if (ADSET._err) { $("#adb").innerHTML = adSetupCard("nosql"); return }
       var g = adRange(), key = g.s + "|" + g.u, c = ADCACHE[key];
-      if (c && !force && Date.now() - c.ts < 5 * 60e3) { adDraw(c.m, c.db, c.fm, g); return }
+      if (c && !force && Date.now() - c.ts < 5 * 60e3) { adDraw(c.m, c.db, g); return }
       adsFn(g.s ? { since: g.s, until: g.u } : {}).then(function (m) {
         if (route().name !== "ads") return;
         if (!m || !m.ok) { $("#adb").innerHTML = adSetupCard(m && m.error || "xato"); var bb = $("#adbud"); if (bb && m && /not_configured|nofn/.test(m.error || "")) bb.innerHTML = ""; return }
         var ds = g.s || (m.daily && m.daily[0] && m.daily[0].date_start) || addD(g.u, -89);
-        return Promise.all([rpc("admin_ads_data", { p_since: ds, p_until: g.u }), rpc("admin_free_mode").catch(function () { return null })]).then(function (a) {
-          ADCACHE[key] = { ts: Date.now(), m: m, db: a[0], fm: a[1] };
-          if (route().name === "ads") adDraw(m, a[0], a[1], { s: ds, u: g.u });
+        return rpc("admin_ads_data", { p_since: ds, p_until: g.u }).then(function (db) {
+          ADCACHE[key] = { ts: Date.now(), m: m, db: db };
+          if (route().name === "ads") adDraw(m, db, { s: ds, u: g.u });
         });
       }).catch(function (e) { if (route().name === "ads") $("#adb").innerHTML = '<div class="card empty">' + esc(errText(e)) + "</div>" });
     });
@@ -1034,13 +1028,13 @@
     return '<div class="card"><h2>' + t[0] + '</h2><p class="mut" style="margin:0;font-size:14px">' + t[1] + "</p>" + (err === "developer_only" || err === "network" || err === "nosql" ? "" : steps) + "</div>";
   }
 
-  function adDraw(m, db, fm, g) {
+  function adDraw(m, db, g) {
     var A = m.account || {}, cur = A.currency || "USD", rt = adRate(m), T = m.total || {}, days = db && db.days || [];
     var sp = +T.spend || 0, spU = toU(sp, cur, rt), spS = toS(sp, cur, rt);
     var nu = 0, nl = 0, rev = 0, nb = 0, ua = 0, la = 0, utg = 0, ufr = 0, ust = 0, unk = 0, hasSrc = false;
     days.forEach(function (x) { nu += x.users; nl += x.listings; rev += +x.revenue || 0; nb += x.buys || 0;
       if (x.users_ads != null) { hasSrc = true; ua += x.users_ads; la += x.listings_ads || 0; utg += x.users_tg || 0; ufr += x.users_friends || 0; ust += x.users_store || 0; unk += x.users_unknown || 0 } });
-    var free = fm === true, test = db && db.test;
+    var test = db && db.test;
     var clicks = +T.inline_link_clicks || 0, imp = +T.impressions || 0;
     var installs = act(T, ["mobile_app_install", "app_install", "omni_app_install"]);
     /* Faqat Meta reklamaga bog'lagan natijalar (ilovadagi Meta SDK hodisalari): ro'yxatdan o'tish va e'lon joylash.
@@ -1067,8 +1061,7 @@
         (m.budget && m.budget.daily ? " · kunlik byudjet " + usd(toU(m.budget.daily, cur, rt)) + " (" + m.budget.n + " ta faol)" : "") + "</span>") +
       kpi("Reklama orqali e'lonlar", num(ml), '<span class="s">' + (ml ? "1 ta e'lon: " + per(ml) : hasSrc ? "Reklamadan kelganlar hali e'lon joylamagan" : "Meta hali e'lonni reklamaga bog'lamagan") + (hasSrc ? " · Meta hisobi: " + num(metaL) : "") + "</span>") +
       kpi("Pullik xizmatlar tushumi", num(rev) + ' <small style="font-size:15px;font-weight:600">so\'m</small>',
-        free ? '<span class="s">Bepul davr — tariflar o\'chirilgan, tushum kutilmaydi</span>'
-          : '<span class="s ' + (rev - spS >= 0 && rev ? "up" : "") + '">' + (spS ? "ROAS " + Math.round(rev / spS * 100) + "% · " + (rev - spS >= 0 ? "foyda " : "zarar ") + som(Math.abs(Math.round(rev - spS))) : "") +
+ '<span class="s ' + (rev - spS >= 0 && rev ? "up" : "") + '">' + (spS ? "ROAS " + Math.round(rev / spS * 100) + "% · " + (rev - spS >= 0 ? "foyda " : "zarar ") + som(Math.abs(Math.round(rev - spS))) : "") +
             (nb ? " · " + num(nb) + " ta xarid" : "") + (test ? " · sinov to'lovlarisiz" : "") + "</span>") +
       "</section>";
 
@@ -1495,15 +1488,6 @@
       return;
     }
     if (d.rper) { REVP = +d.rper; revenuePage(); return }
-    if (d.act === "free") {
-      var fon = d.v === "1";
-      ask(fon ? { title: "Bepul davrni yoqish", text: "Ilovada pullik xizmatlar yashiriladi: har bir foydalanuvchi 3 tagacha e'lon joylaydi va har bir e'lonni 5 martagacha bepul ko'taradi. To'lovlar qabul qilinmaydi.", ok: "Yoqish" }
-              : { title: "Pullik rejimni yoqish", text: "Ilovada tariflar, paketlar, hamyon va reklama qaytadi. Bepul limit 3 ta e'lon bo'lib qoladi (ko'proq — Rieltor tariflari orqali); bepul davrda joylangan e'lonlar faol qoladi. Foydalanuvchilar ilovani keyingi ochishda o'zgarishni ko'radi.", ok: "Pullik rejimni yoqish" }).then(function (v) {
-        if (!v) return;
-        rpc("admin_set_free_mode", { p_on: fon }).then(function () { toast(fon ? "Bepul davr yoqildi." : "Pullik rejim yoqildi."); revenuePage() }).catch(showErr);
-      });
-      return;
-    }
     if (d.act === "pgrant") { grantDlg(uid); return }
     if (d.act === "udisc") { udiscDlg(uid, ($(".prof h1") || {}).textContent); return }
     if (d.act === "more") { moreSheet(); return }
