@@ -593,26 +593,47 @@
   function discPrice(p, d) { if (!d) return p; return d.kind === "pct" ? Math.round(p * (100 - d.value) / 100 / 100) * 100 : Math.min(p, d.value) }
   function discPct(p, d) { var n = discPrice(p, d); return p ? Math.round((p - n) / p * 100) : 0 }
   function discLive(d) { if (!d) return false; var t = Date.now(); return (!d.from || Date.parse(d.from) <= t) && (!d.until || Date.parse(d.until) > t) }
+  var PGR3 = [
+    ["promo", "Reklama tariflari", "Start, Tez sotish, Turbo — e'lon joylashning 5-qadamida va «Mening e'lonlarim»da", "ads"],
+    ["plan", "Rieltor e'lon paketlari", "Lite, Pro, Max — 30 kunlik faol e'lonlar limiti, rieltor sahifasi", "users"],
+    ["svc", "Alohida xizmatlar", "TOP, VIP, ko'tarish va qo'shimcha e'lon — alohida sotiladi", "tag"]];
+  var GOFF = { promo: "E'lon joylashda reklama qadami chiqmaydi — e'lon to'g'ridan-to'g'ri tekshiruvga ketadi. «Mening e'lonlarim»da reklama tugmasi yo'qoladi.",
+    plan: "Profilda tariflar bo'limi va «Rieltor Pro» takliflari yashiriladi. Limit tugaganda tarif taklif qilinmaydi.",
+    svc: "TOP, VIP, ko'tarish va qo'shimcha e'lonni sotib olib bo'lmaydi." };
   function pricesPage() {
-    root.innerHTML = shell("prices", header("Narxlar", "Reklama to'plamlari va rieltor tariflari: narx, chegirma, ilovada ko'rinishi") + '<div id="prb"><div class="card empty">Yuklanmoqda…</div></div>');
-    rpc("admin_products").then(function (list) {
+    root.innerHTML = shell("prices", header("Narxlar", "Pullik xizmatlar: bo'limlar, narx, chegirma va ilovada ko'rinishi") + '<div id="prb"><div class="card empty">Yuklanmoqda…</div></div>');
+    Promise.all([rpc("admin_products"), rpc("admin_groups")]).then(function (a) {
+      var list = a[0], gr = a[1] || {};
       if (route().name !== "prices") return;
-      var by = {}; (list || []).forEach(function (x) { (by[x.grp] = by[x.grp] || []).push(x) });
-      $("#prb").innerHTML = ["promo", "plan", "svc", "other"].filter(function (g) { return by[g] }).map(function (g) {
-        return '<h2 style="margin:22px 4px 10px;font-size:15px;color:var(--tx2);font-weight:600">' + esc(PGRP[g]) + '</h2><section class="card flush"><div class="tw"><table><thead><tr><th>Mahsulot</th><th>Narx</th><th>Chegirma</th><th>Ilovada</th><th></th></tr></thead><tbody>' +
-          by[g].map(function (x) {
+      var by = {}; (list || []).forEach(function (x) { var g = x.grp === "other" ? "svc" : x.grp; (by[g] = by[g] || []).push(x) });
+      $("#prb").innerHTML = PGR3.filter(function (g) { return by[g[0]] }).map(function (g) {
+        var on = gr[g[0]] !== false, n = by[g[0]].length;
+        return '<section class="card flush pgrp' + (on ? "" : " off") + '"><div class="pgh"><span class="pgi">' + ic(g[3], 22) + '</span><div class="pgt"><h2>' + esc(g[1]) +
+          (on ? ' <span class="b ok">Ilovada ko\'rinadi</span>' : ' <span class="b mut">Berkitilgan</span>') + '</h2><span class="mut">' + esc(g[2]) + " · " + n + ' ta mahsulot</span></div>' +
+          '<button type="button" class="sw' + (on ? " on" : "") + '" role="switch" aria-checked="' + on + '" aria-label="' + esc(g[1]) + ' ilovada ko\'rinsin" data-grp="' + g[0] + '"' + (ME && ME.role === "developer" ? "" : " disabled") + '><i></i></button></div>' +
+          (on ? "" : '<div class="pgoff">' + ic("eye", 18) + '<span><b>Bo\'lim ilovada butunlay berkitilgan.</b> ' + esc(GOFF[g[0]]) + "</span></div>") +
+          '<div class="tw"><table><thead><tr><th>Mahsulot</th><th>Narx</th><th>Chegirma</th><th>Ilovada</th><th></th></tr></thead><tbody>' +
+          by[g[0]].map(function (x) {
             var d = x.disc, live = discLive(d), np = discPrice(x.price, d);
             return '<tr><td><b>' + esc(x.title) + '</b><div class="mut" style="font-size:13px;margin-top:2px">' + esc(x.descr || "") + "</div></td>" +
               '<td class="nw">' + (d && live ? '<s class="mut" style="font-size:13px">' + sumFmt(x.price) + '</s><br><b>' + sumFmt(np) + "</b>" : "<b>" + sumFmt(x.price) + "</b>") + "</td>" +
               '<td class="nw">' + (d ? '<span class="b ' + (live ? "ok" : "mut") + '">−' + discPct(x.price, d) + "%</span>" +
                 '<div class="mut" style="font-size:12px;margin-top:4px">' + (d.kind === "price" ? "Yangi narx · " : "Foiz · ") + (d.until ? dOnly(d.until) + " gacha" : "muddatsiz") + (live ? "" : " · boshlanmagan") + "</div>" : '<span class="mut">—</span>') + "</td>" +
-              '<td class="nw">' + (x.hidden ? '<span class="b mut">Yashirilgan</span>' : '<span class="b ok">Ko\'rinadi</span>') + "</td>" +
+              '<td class="nw">' + (!on ? '<span class="b mut">Bo\'lim berkitilgan</span>' : '<span class="b ok">Ko\'rinadi</span>') + "</td>" +
               '<td class="nw" style="text-align:right"><button type="button" class="btn soft" data-pedit="' + esc(x.code) + '">' + ic("edit", 16) + "Tahrirlash</button></td></tr>";
           }).join("") + "</tbody></table></div></section>";
-      }).join("") + '<p class="mut" style="font-size:13px;margin:12px 4px 0">Narx va chegirma faqat yangi xaridlarga ta\'sir qiladi. To\'lov paytida narx serverda qayta hisoblanadi. Yashirilgan mahsulotni ilovada ko\'rib ham, sotib olib ham bo\'lmaydi.</p>';
+      }).join("") + '<p class="mut" style="font-size:13px;margin:12px 4px 0">Bo\'lim berkitilsa, undagi mahsulotlar ilovada ko\'rinmaydi va sotib olinmaydi; narx va chegirmalar saqlanib qoladi — bo\'limni qayta yoqsangiz, hammasi avvalgidek qaytadi. Allaqachon sotib olingan reklama va tariflar muddati tugaguncha ishlayveradi.</p>';
       PRODS = list || [];
     }).catch(showErr);
   }
+  document.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("[data-grp]"); if (!b) return;
+    var g = PGR3.find(function (x) { return x[0] === b.dataset.grp }), on = b.classList.contains("on");
+    ask(on ? { title: "«" + g[1] + "» berkitilsinmi?", text: GOFF[g[0]] + " Narxlar va chegirmalar saqlanib qoladi, allaqachon sotib olinganlar muddati tugaguncha ishlaydi. Foydalanuvchilar o'zgarishni ilovani keyingi ochishda ko'radi.", ok: "Berkitish" }
+      : { title: "«" + g[1] + "» ilovada ko'rinsinmi?", text: "Bo'limdagi mahsulotlar ilovada yana ko'rinadi va sotib olinadi. Foydalanuvchilar o'zgarishni ilovani keyingi ochishda ko'radi.", ok: "Ko'rsatish" }).then(function (v) {
+      if (!v) return;
+      rpc("admin_group_set", { p_grp: g[0], p_on: !on }).then(function () { toast(on ? "«" + g[1] + "» berkitildi." : "«" + g[1] + "» ilovada ko'rinadi."); pricesPage() }).catch(showErr);
+    });
+  });
   var PRODS = [];
   document.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("[data-pedit]"); if (b) prodDlg(b.dataset.pedit) });
   /* Chegirma maydonlari (umumiy va shaxsiy oynada bir xil) */
@@ -634,7 +655,6 @@
     function draw() {
       d.innerHTML = '<div class="in" role="dialog" aria-modal="true" aria-labelledby="pe-t" style="max-width:480px;max-height:92vh;overflow:auto"><h2 id="pe-t">' + esc(x.title) + "</h2><p>" + esc(x.descr || "") + "</p>" +
         '<label class="field">Narx, so\'m<input id="pp" inputmode="numeric" value="' + num(st.price) + '"></label>' +
-        '<label class="li" style="cursor:pointer;gap:12px;background:var(--page);border-radius:12px;padding:12px 14px"><input type="checkbox" id="phid"' + (st.hidden ? "" : " checked") + ' style="width:18px;height:18px;accent-color:var(--acc)"><span style="flex:1"><b>Ilovada ko\'rsatish</b><small>O\'chirilsa, mahsulot ilovada chiqmaydi va sotilmaydi</small></span></label>' +
         discFields(st) + prevLine(+String(st.price).replace(/\D/g, ""), st) +
         '<div class="acts"><button class="btn soft" type="button" data-x="0">Bekor qilish</button><button class="btn pri" type="button" data-x="1">Saqlash</button></div></div>';
     }
@@ -642,7 +662,6 @@
     d.addEventListener("input", function (e) { var t = e.target;
       if (t.id === "pp") st.price = t.value; if (t.id === "dv") st.value = t.value; if (t.id === "dfrom") st.from = t.value; if (t.id === "duntil") st.until = t.value;
       if (t.id === "pp" || t.id === "dv") { var box = d.querySelector(".acts").previousElementSibling; box.outerHTML = prevLine(+String(st.price).replace(/\D/g, ""), st) } });
-    d.addEventListener("change", function (e) { if (e.target.id === "phid") st.hidden = !e.target.checked });
     d.addEventListener("click", function (e) {
       if (e.target === d) return d.remove();
       var k = e.target.closest("[data-dk]"); if (k) { st.kind = k.dataset.dk; draw(); return }
@@ -652,7 +671,7 @@
       if (st.kind === "pct" && !(val >= 1 && val <= 90)) return toast("Chegirma 1% dan 90% gacha bo'lishi kerak");
       if (st.kind === "price" && !(val > 0 && val < price)) return toast("Yangi narx asosiy narxdan kam bo'lishi kerak");
       b.disabled = true; b.textContent = "Saqlanmoqda…";
-      rpc("admin_product_save", { p_code: code, p_price: price, p_hidden: st.hidden, p_disc_kind: st.kind === "none" ? null : st.kind, p_disc_value: st.kind === "none" ? null : val,
+      rpc("admin_product_save", { p_code: code, p_price: price, p_hidden: false, p_disc_kind: st.kind === "none" ? null : st.kind, p_disc_value: st.kind === "none" ? null : val,
         p_from: st.kind !== "none" && st.from ? st.from : null, p_until: st.kind !== "none" && st.until ? st.until : null })
         .then(function () { d.remove(); toast("Saqlandi"); pricesPage() }).catch(function (e) { b.disabled = false; b.textContent = "Saqlash"; showErr(e) });
     });
