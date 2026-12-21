@@ -331,17 +331,18 @@
   function statsPage() {
     root.innerHTML = shell("stats", header("Statistika", "Yuklanmoqda…") + '<div class="loading">Ma\'lumotlar olinmoqda…</div>');
     var load = function () {
-      return Promise.all([rpc("admin_stats"), rpc("admin_daily", { p_days: PER }), rpc("admin_sold_stats").catch(function () { return null })]).then(function (r) {
+      return Promise.all([rpc("admin_stats"), rpc("admin_daily", { p_days: PER }), rpc("admin_sold_stats").catch(function () { return null }),
+        rpc("admin_versions", { p_days: 30 }).catch(function () { return null })]).then(function (r) {
         if (route().name !== "stats") return;
         setNavCounts(r[0]);
-        root.innerHTML = shell("stats", statsView(r[0], r[1], r[2]));
+        root.innerHTML = shell("stats", statsView(r[0], r[1], r[2], r[3]));
       });
     };
     load().catch(showErr);
     clearInterval(REFRESH);
     REFRESH = setInterval(function () { if (route().name === "stats" && !document.hidden && !$(".dlg")) load().catch(function () {}) }, 30000);
   }
-  function statsView(s, days, sold) {
+  function statsView(s, days, sold, vers) {
     var on = s.online_registered + s.online_guests, d = new Date(s.now);
     var dn = ["Yakshanba", "Dushanba", "Seshanba", "Chorshanba", "Payshanba", "Juma", "Shanba"][d.getDay()];
     var ls = s.listings_by_status || {}, tracking = !!s.tracking_since;
@@ -408,9 +409,23 @@
     h += '<h2 class="stl">Taqsimot</h2><div class="st3">' +
       dist("Foydalanuvchi turlari", s.users_by_role, ROLE, s.users_total, '<p class="mut" style="margin:0;font-size:14px">Foydalanuvchilar hali yo\'q</p>') +
       dist("Platformalar", plat, PLAT, pt, noTrack) + dist("Interfeys tili", lang, LANGN, lt, noTrack) + "</div>" +
-      '<div class="st2">' + dist("Mulk turlari", s.listings_by_category, {}, ct, noL) + cityT + "</div>";
+      '<div class="' + (vers ? "st3" : "st2") + '">' + dist("Mulk turlari", s.listings_by_category, {}, ct, noL) + cityT + (vers ? verCard(vers) : "") + "</div>";
     return h;
   }
+  /* Ilova versiyalari: so'nggi 30 kunda faol telefonlar (app_update_40) */
+  function verCard(v) {
+    var rows = v.rows || [], tot = 0, old = 0, mx = 1;
+    rows.forEach(function (r) { tot += r.n; mx = Math.max(mx, r.n); if (r.ver && vcmp(r.ver, "1.3") < 0) old += r.n });
+    var known = tot - rows.filter(function (r) { return !r.ver }).reduce(function (a, r) { return a + r.n }, 0);
+    return '<section class="card stc"><h2>Ilova versiyalari</h2><p class="mut" style="margin:-4px 0 4px;font-size:13px">So\'nggi ' + v.days + " kunda faol telefonlar" +
+      (known ? ' · eski versiyada: <b style="color:var(--tx)">' + pct(old, known) + "%</b>" : "") + "</p>" +
+      (rows.length ? '<table class="stt std"><tbody>' + rows.map(function (r) {
+        return "<tr><td>" + (PLAT[r.plat] || r.plat) + " · " + (r.ver ? (vcmp(r.ver, "1.3") >= 0 ? '<b style="color:var(--kgt)">' + esc(r.ver) + "</b>" : esc(r.ver)) + (vcmp(r.ver, "1.3") < 0 ? ' <span class="mut">(eski)</span>' : "") : '<span class="mut">hali ochilmagan</span>') +
+          '</td><td class="v">' + num(r.n) + '</td><td class="p">' + pct(r.n, tot) + "%</td></tr>";
+      }).join("") + "</tbody></table>" : '<p class="mut" style="margin:0;font-size:14px">Hali ma\'lumot yo\'q</p>') +
+      '<p class="mut" style="margin:0;font-size:12px">«Hali ochilmagan» — versiya yozila boshlaganidan beri ilovani ochmagan telefonlar.</p></section>';
+  }
+  function vcmp(a, b) { a = String(a).split("."); b = String(b).split("."); for (var i = 0; i < Math.max(a.length, b.length); i++) { var d = (+a[i] || 0) - (+b[i] || 0); if (d) return d } return 0 }
   function kpi(l, v, s) { return '<div class="kpi"><span class="l">' + l + '</span><span class="v">' + v + "</span>" + s + "</div>" }
   function mini(l, v) { return "<div><span>" + l + "</span><b>" + v + "</b></div>" }
   function bars(obj, names, total) {
