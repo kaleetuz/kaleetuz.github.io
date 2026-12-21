@@ -1010,7 +1010,7 @@
      (reklamadan va o'zi kelganlar birga) — "1 ta foydalanuvchi narxi" shuning uchun taxminiy. */
   var ADP = load("kaleet.admin.adper") || "30", ADR = load("kaleet.admin.adrange") || null;
   var ADSET = null, ADCACHE = {}, ADBUD = null, ADL = null;
-  var ADCH = load("kaleet.admin.adch") === "tg" ? "tg" : "meta", ADRATE = 0, TGSINCE = null, TGL = 0;
+  var ADCH = load("kaleet.admin.adch") === "tg" ? "tg" : "meta", ADRATE = 0, TGSINCE = null, TGL = 0, TGC = null;
   var ADST = { ACTIVE: ["Faol", "ok"], PAUSED: ["To'xtatilgan", "mut"], CAMPAIGN_PAUSED: ["To'xtatilgan", "mut"], ADSET_PAUSED: ["To'xtatilgan", "mut"],
     PENDING_REVIEW: ["Ko'rib chiqilmoqda", "warn"], IN_PROCESS: ["Ko'rib chiqilmoqda", "warn"], WITH_ISSUES: ["Muammo bor", "bad"], DISAPPROVED: ["Rad etilgan", "bad"],
     DELETED: ["O'chirilgan", "mut"], ARCHIVED: ["Arxivda", "mut"] };
@@ -1201,7 +1201,8 @@
   function tgLoad() {
     var g = adRange(), my = ++TGL, known = !!TGSINCE;
     if (ADP === "max" || !g.s) g.s = TGSINCE || addD(g.u, -89);
-    rpc("admin_ads_data", { p_since: g.s, p_until: g.u }).then(function (db) {
+    Promise.all([rpc("admin_ads_data", { p_since: g.s, p_until: g.u }), rpc("admin_tg_camps").catch(function () { return null })]).then(function (r) {
+      var db = r[0]; TGC = r[1];
       if (my !== TGL || route().name !== "ads" || ADCH !== "tg") return;
       if (db && db.tg_since !== undefined) TGSINCE = db.tg_since;
       if (ADP === "max" && !known && db && db.tg_since) { tgLoad(); return }
@@ -1219,6 +1220,12 @@
     days.forEach(function (x) { nu += x.users; tu += x.users_tgads || 0; mu += x.users_ads || 0; tl += x.listings_tgads || 0; rv += +x.revenue_tgads || 0; rvAll += +x.revenue || 0;
       utg += x.users_tg || 0; ufr += x.users_friends || 0; ust += x.users_store || 0; unk += x.users_unknown || 0 });
     sp.forEach(function (x) { spU += +x.amount; byDay[x.day] = (byDay[x.day] || 0) + +x.amount });
+    var today = ymd(new Date()), cEst = 0, cs = TGC || [], cPer = {};
+    days.forEach(function (x) {
+      if (x.day > today) return;
+      cs.forEach(function (c) { if (c.start <= x.day && (c.end || today) >= x.day) { var v = +c.daily; cEst += v; byDay[x.day] = (byDay[x.day] || 0) + v; cPer[c.id] = (cPer[c.id] || 0) + v } });
+    });
+    var mUsd = spU; spU += cEst;
     var spS = rt ? spU * rt : 0, org = Math.max(0, nu - mu - tu);
     var per = function (n) { return n && spU ? (rt ? som(Math.round(spS / n)) : "") + ' <span class="mut">· ' + usd(spU / n) + "</span>" : "—" };
     var h = "";
@@ -1230,7 +1237,7 @@
       kpi("Telegram Ads'dan", '<span style="color:var(--kst)">' + num(tu) + "</span>", '<span class="s">' + (tu ? "1 ta foydalanuvchi: " + per(tu) : db.tg_since ? "Hali hech kim kelmagan" : "Boshlangan kun kiritilmagan") + "</span>") +
       "</section>";
     h += '<section class="kpis k3" aria-label="Asosiy ko\'rsatkichlar">' +
-      kpi("Reklama sarfi", usd(spU), '<span class="s">' + (spU ? (rt ? "≈ " + som(Math.round(spS)) + " · " : "") + sp.length + " ta yozuv" : "Bu davrda sarf kiritilmagan") + "</span>") +
+      kpi("Reklama sarfi", usd(spU), '<span class="s">' + (spU ? (rt ? "≈ " + som(Math.round(spS)) + " · " : "") + "byudjet bo'yicha " + usd(cEst) + (sp.length ? " · yozuvlar " + (mUsd < 0 ? "−" : "") + usd(Math.abs(mUsd)) : "") : "Bu davrda sarf yo'q") + "</span>") +
       kpi("Reklama orqali e'lonlar", num(tl), '<span class="s">' + (tl ? "1 ta e'lon: " + per(tl) : "Telegram Ads'dan kelganlar hali e'lon joylamagan") + "</span>") +
       kpi("Telegram'dan kelganlar to'lovi", num(rv) + ' <small style="font-size:15px;font-weight:600">so\'m</small>',
         '<span class="s ' + (rv && spS && rv >= spS ? "up" : "") + '">' + (spS ? "ROAS " + Math.round(rv / spS * 100) + "% · " + (rv - spS >= 0 ? "foyda " : "zarar ") + som(Math.abs(Math.round(rv - spS))) + " · " : "") +
@@ -1243,16 +1250,26 @@
       return '<div class="d" title="' + esc(t) + '"><span style="height:' + (mx.s ? s / mx.s * 100 : 0) + '%;background:var(--ks)"></span><span style="height:' + (mx.u ? u / mx.u * 100 : 0) +
         '%;background:var(--tx)"></span><span style="height:' + (mx.l ? l / mx.l * 100 : 0) + '%;background:var(--kg)"></span></div>';
     }).join("") + '</div><div class="xl" aria-hidden="true">' + days.map(function (x, i) { return "<span>" + ((days.length - 1 - i) % every === 0 ? esc(x.day.slice(8, 10)) : "") + "</span>" }).join("") + "</div>" : '<div class="empty">Bu davrda ma\'lumot yo\'q</div>';
+    var camps = TGC === null ? '<div class="empty">Kampaniyalar uchun Supabase\'da <b>app_update_39.sql</b> ni ishga tushiring.</div>' : cs.length ? '<div class="adtx">' + cs.map(function (c) {
+      var live = !c.end || c.end >= today, fut = c.start > today;
+      return '<div class="li"><span style="min-width:0"><b>' + esc(c.name) + '</b> <span class="b ' + (fut ? "warn" : live ? "ok" : "mut") + '" style="height:22px;font-size:12px">' + (fut ? "Boshlanmagan" : c.end === today ? "Bugun tugaydi" : live ? "Faol" : "To'xtatilgan") + "</span>" +
+        '<small class="mut" style="display:block;font-size:13px">' + usd(c.daily) + " / kun · " + dmy(c.start) + " – " + (c.end ? dmy(c.end) : "hozirgacha") + (cPer[c.id] ? " · davrda " + usd(cPer[c.id]) : "") + "</small></span>" +
+        '<span style="display:flex;align-items:center;gap:2px;flex:none">' + (live && c.end !== today ? '<button class="ib ghost" type="button" data-tgc="budget" data-id="' + c.id + '" data-v="' + c.daily + '" aria-label="Kunlik byudjetni o\'zgartirish" title="Kunlik byudjetni o\'zgartirish">' + ic("edit", 18) + "</button>" +
+          '<button class="btn soft" type="button" data-tgc="stop" data-id="' + c.id + '" data-n="' + esc(c.name) + '" style="min-height:36px">To\'xtatish</button>' : "") +
+        '<button class="ib ghost" type="button" data-tgc="del" data-id="' + c.id + '" data-n="' + esc(c.name) + '" aria-label="O\'chirish" title="O\'chirish">' + ic("trash", 18) + "</button></span></div>";
+    }).join("") + "</div>" : '<div class="empty">Hali kampaniya kiritilmagan. Telegram Ads\'da reklamani yoqqach, shu yerga kunlik byudjeti bilan qo\'shing — sarf har kuni o\'zi hisoblanadi.</div>';
     var list = sp.length ? '<div class="adtx">' + sp.map(function (x) {
-      return '<div class="li"><span><b>' + dmy(x.day) + "</b>" + (x.note ? '<small class="mut" style="display:block;font-size:13px">' + esc(x.note) + "</small>" : "") + '</span><span style="display:flex;align-items:center;gap:6px"><b>' + usd(x.amount) + "</b>" +
+      return '<div class="li"><span><b>' + dmy(x.day) + "</b>" + (x.note ? '<small class="mut" style="display:block;font-size:13px">' + esc(x.note) + "</small>" : "") + '</span><span style="display:flex;align-items:center;gap:6px"><b' + (+x.amount < 0 ? ' style="color:var(--kgt)"' : "") + ">" + (+x.amount < 0 ? "−" : "") + usd(Math.abs(+x.amount)) + "</b>" +
         '<button class="ib ghost" type="button" data-tgdel="' + x.id + '" aria-label="O\'chirish" title="O\'chirish">' + ic("trash", 18) + "</button></span></div>";
-    }).join("") + "</div>" : '<div class="empty">Bu davrda sarf kiritilmagan</div>';
+    }).join("") + "</div>" : '<div class="empty">Bu davrda qo\'lda yozuv yoki to\'g\'rilash yo\'q</div>';
     h += '<div class="split"><section class="card"><div class="ch"><div><h2>Sarf va natija</h2><span>' + dmy(g.s) + " – " + dmy(g.u) + "</span></div></div>" +
       '<div class="lg"><span><i style="background:var(--ks)"></i>Reklama sarfi</span><span><i style="background:var(--tx)"></i>Telegram Ads\'dan ro\'yxatdan o\'tganlar</span><span><i style="background:var(--kg)"></i>Ular joylagan e\'lonlar</span></div>' + chart + "</section>" +
-      '<section class="card"><div class="ch"><h2>Sarflar</h2><button class="btn pri" type="button" data-tgx="add">' + ic("plus", 18) + "Sarf qo'shish</button></div>" + list + "</section></div>";
+      '<section class="card"><div class="ch"><div><h2>Kampaniyalar</h2><span>Sarf kunlik byudjet bo\'yicha o\'zi hisoblanadi</span></div><button class="btn pri" type="button" data-tgx="camp">' + ic("plus", 18) + "Kampaniya</button></div>" + camps + "</section></div>" +
+      '<section class="card" style="margin-top:16px"><div class="ch"><div><h2>Haqiqiy sarf va to\'g\'rilashlar</h2><span>Oyda bir marta Telegram Ads kabinetidagi haqiqiy summani kiriting — farq o\'zi to\'g\'rilanadi</span></div>' +
+      '<div class="row"><button class="btn soft" type="button" data-tgx="add">Bir martalik sarf</button><button class="btn pri" type="button" data-tgx="act">Haqiqiy sarfni kiritish</button></div></div>' + list + "</section>";
     h += '<div class="note" role="note" style="margin-top:16px">' + ic("alert", 18) + "<span>Qanday hisoblanadi: «Qayerdan bildingiz?» savoliga <b>«Telegram»</b> deb javob berib, " +
       (db.tg_since ? "<b>" + dmy(db.tg_since) + "</b> dan" : "Telegram Ads boshlangan kundan") + " keyin ro'yxatdan o'tganlar Telegram Ads'dan kelgan deb olinadi. «Instagram reklamasi» deganlar — Meta Ads. " +
-      "Kimdir reklamasiz (kanal yoki guruhdan) kelganini bilsangiz, foydalanuvchi kartasida manbani «Telegram — reklamasiz» qiling. Telegram Ads hisobini API orqali olib bo'lmaydi, shuning uchun sarfni Telegram Ads kabinetidan qarab shu yerga kiriting.</span></div>";
+      "Kimdir reklamasiz (kanal yoki guruhdan) kelganini bilsangiz, foydalanuvchi kartasida manbani «Telegram — reklamasiz» qiling. Sarf: har bir kampaniyaning kunlik byudjeti har kuni o'zi qo'shiladi (taxminiy). Oyda bir marta kabinetdagi haqiqiy summani kiritsangiz, farq to'g'rilash yozuvi bo'lib tushadi va hisob aniq bo'ladi.</span></div>";
     el.innerHTML = h;
   }
   function tgSetOpen() {
@@ -1283,10 +1300,49 @@
       rpc("admin_tg_spend_add", { p_day: f.d.value, p_amount: +a, p_note: f.n.value.trim() }).then(function () { done(); toast("Sarf qo'shildi."); tgLoad() }).catch(function (e) { done(e) });
     });
   }
+  function tgCampOpen() {
+    var t = ymd(new Date()), d = document.createElement("div"); d.className = "dlg";
+    d.innerHTML = '<form class="in" role="dialog" aria-modal="true" aria-labelledby="tc-t" novalidate><h2 id="tc-t">Kampaniya qo\'shish</h2>' +
+      '<label class="field">Nomi<input name="n" type="text" maxlength="80" placeholder="Masalan: Uy-joy kanallari"></label>' +
+      '<label class="field">Kunlik byudjet (USD)<input name="a" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="Masalan: 10"></label>' +
+      "<p style=\"margin-top:-8px\">Telegram Ads'da reklamaga qo'ygan kunlik byudjet. TON yoki EUR'da bo'lsa, dollarga aylantirib yozing.</p>" +
+      '<div class="row" style="flex-wrap:nowrap"><label class="field" style="flex:1">Boshlangan kun<input name="s" type="date" value="' + t + '"></label>' +
+      '<label class="field" style="flex:1">Tugash kuni (ixtiyoriy)<input name="e" type="date"></label></div>' +
+      '<div class="err" role="alert" hidden></div>' +
+      '<div class="acts"><button class="btn soft" type="button" data-x="0">Bekor qilish</button><button class="btn pri" type="submit">Qo\'shish</button></div></form>';
+    tgDlg(d, function (f, er, done) {
+      var a = f.a.value.trim().replace(",", ".");
+      if (!f.n.value.trim()) { er.hidden = false; er.textContent = "Nomini yozing."; f.n.focus(); return }
+      if (!(+a > 0)) { er.hidden = false; er.textContent = "Kunlik byudjetni to'g'ri kiriting."; f.a.focus(); return }
+      if (!f.s.value) { er.hidden = false; er.textContent = "Boshlangan kunni tanlang."; return }
+      if (f.e.value && f.e.value < f.s.value) { er.hidden = false; er.textContent = "Tugash kuni boshlanishdan oldin bo'lmasin."; return }
+      rpc("admin_tg_camp_add", { p_name: f.n.value.trim(), p_daily: +a, p_start: f.s.value, p_end: f.e.value || null }).then(function () { done(); toast("Kampaniya qo'shildi."); tgLoad() }).catch(function (e) { done(e) });
+    });
+  }
+  function tgActOpen() {
+    var t = ymd(new Date()), g = adRange(), d = document.createElement("div"); d.className = "dlg";
+    var s0 = t.slice(0, 8) + "01";
+    d.innerHTML = '<form class="in" role="dialog" aria-modal="true" aria-labelledby="tr-t" novalidate><h2 id="tr-t">Haqiqiy sarfni kiritish</h2>' +
+      "<p>Telegram Ads kabinetida shu davr uchun ko'rsatilgan jami sarfni yozing. Hisobdagi taxmin bilan farq to'g'rilash yozuvi bo'lib tushadi.</p>" +
+      '<div class="row" style="flex-wrap:nowrap"><label class="field" style="flex:1">Dan<input name="s" type="date" value="' + s0 + '" max="' + t + '"></label>' +
+      '<label class="field" style="flex:1">Gacha<input name="u" type="date" value="' + t + '" max="' + t + '"></label></div>' +
+      '<label class="field">Kabinetdagi sarf (USD)<input data-af name="a" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Masalan: 284.50"></label>' +
+      '<div class="err" role="alert" hidden></div>' +
+      '<div class="acts"><button class="btn soft" type="button" data-x="0">Bekor qilish</button><button class="btn pri" type="submit">Saqlash</button></div></form>';
+    tgDlg(d, function (f, er, done) {
+      var a = f.a.value.trim().replace(",", ".");
+      if (!f.s.value || !f.u.value || f.s.value > f.u.value) { er.hidden = false; er.textContent = "Davrni to'g'ri tanlang."; return }
+      if (a === "" || !(+a >= 0)) { er.hidden = false; er.textContent = "Summani to'g'ri kiriting."; f.a.focus(); return }
+      rpc("admin_tg_actual", { p_since: f.s.value, p_until: f.u.value, p_actual: +a }).then(function (diff) {
+        done(); diff = +diff || 0;
+        toast(diff ? "To'g'rilandi: " + (diff < 0 ? "−" : "+") + usd(Math.abs(diff)) : "Hisob kabinet bilan bir xil — to'g'rilash kerak emas."); tgLoad();
+      }).catch(function (e) { done(e) });
+    });
+  }
   function tgDlg(d, submit) {
     document.body.appendChild(d);
     var f = $("form", d), er = $(".err", f), b = $("button[type=submit]", f);
-    (f.a || f.s).focus();
+    ($("[data-af]", f) || $("input", f)).focus();
     function close() { d.remove(); document.removeEventListener("keydown", key) }
     function key(e) { if (e.key === "Escape") close() }
     document.addEventListener("keydown", key);
@@ -1436,7 +1492,23 @@
     if (x) { if (x.dataset.adx === "set") adSetOpen(); else if (x.dataset.adx === "bill") billOpen() }
     var ch = e.target.closest("[data-adch]"), tx = e.target.closest("[data-tgx]"), td = e.target.closest("[data-tgdel]");
     if (ch) { if (ch.dataset.adch !== ADCH) { ADCH = ch.dataset.adch; save("kaleet.admin.adch", ADCH); adsPage() } return }
-    if (tx) { if (tx.dataset.tgx === "set") tgSetOpen(); else tgAddOpen(); return }
+    if (tx) { var k = tx.dataset.tgx; if (k === "set") tgSetOpen(); else if (k === "camp") tgCampOpen(); else if (k === "act") tgActOpen(); else tgAddOpen(); return }
+    var tc = e.target.closest("[data-tgc]");
+    if (tc) {
+      var cd = tc.dataset, cid = +cd.id;
+      if (cd.tgc === "budget") ask({ title: "Kunlik byudjetni o'zgartirish", text: "O'tgan kunlar eski byudjet bilan qoladi, bugundan yangisi hisoblanadi.", input: "Kunlik byudjet (USD)", single: true, val: cd.v, max: 10, ok: "Saqlash", required: true }).then(function (v) {
+        if (!v) return; var n = +String(v).replace(",", ".");
+        if (!(n > 0)) { toast("Summani to'g'ri kiriting."); return }
+        rpc("admin_tg_camp_budget", { p_id: cid, p_daily: n }).then(function () { toast("Byudjet o'zgartirildi."); tgLoad() }).catch(showErr);
+      });
+      else if (cd.tgc === "stop") ask({ title: "Kampaniyani to'xtatish", text: cd.n + " — bugungi kun ham hisoblanadi, ertadan sarf qo'shilmaydi.", ok: "To'xtatish" }).then(function (v) {
+        if (v) rpc("admin_tg_camp_stop", { p_id: cid }).then(function () { toast("To'xtatildi."); tgLoad() }).catch(showErr);
+      });
+      else ask({ title: "Kampaniyani o'chirish", text: cd.n + " — butun sarfi hisobdan olib tashlanadi. Faqat xato kiritilgan bo'lsa o'chiring; tugagan reklamani «To'xtatish» bilan yoping.", ok: "O'chirish", danger: true }).then(function (v) {
+        if (v) rpc("admin_tg_camp_del", { p_id: cid }).then(function () { toast("O'chirildi."); tgLoad() }).catch(showErr);
+      });
+      return;
+    }
     if (td) {
       ask({ title: "Sarfni o'chirish", text: "Bu yozuv hisobdan olib tashlanadi.", ok: "O'chirish", danger: true }).then(function (v) {
         if (v) rpc("admin_tg_spend_del", { p_id: +td.dataset.tgdel }).then(function () { toast("O'chirildi."); tgLoad() }).catch(showErr);
