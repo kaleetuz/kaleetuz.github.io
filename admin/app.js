@@ -87,7 +87,9 @@
   var ROLE = { owner: "Mulk egasi", buyer: "Xaridor", realtor: "Rieltor", none: "Ko'rsatilmagan", "": "Ko'rsatilmagan" };
   var PLAT = { ios: "iOS", android: "Android", web: "Web" };
   var LANGN = { uz: "O'zbek", ru: "Rus", none: "Noma'lum" };
-  var PROV = { google: "Google", phone: "Telefon (SMS)", email: "Email", apple: "Apple" };
+  var PROV = { google: "Google", phone: "Telefon (SMS)", email: "Email", apple: "Apple", telegram: "Telegram" };
+  /* Telegram orqali kirganlar Supabase'da «email» bo'lib yoziladi (…@tg.kaleet.uz) — ularni Telegram deb ko'rsatamiz */
+  function provOf(u) { return /@tg\.kaleet\.uz$/i.test(u.email || "") ? "telegram" : u.provider }
   var LST = { active: ["Faol", "ok"], pending: ["Moderatsiyada", "warn"], rejected: ["Rad etilgan", "bad"], archived: ["Arxivda", "mut"] };
   var RST = { "new": ["Yangi", "warn"], in_progress: ["Ko'rib chiqilmoqda", "acc"], resolved: ["Hal qilingan", "ok"], dismissed: ["Asossiz", "mut"] };
   var ACT = {
@@ -437,7 +439,7 @@
         rows.map(function (u) {
           return "<tr><td><a class=\"u\" href=\"#/user/" + esc(u.id) + '">' + av("ua", u.id, u.name, u.email) + "<span><b>" + esc(u.name || "Ism kiritilmagan") +
             "</b><small>" + (u.sid ? "ID " + esc(sidFmt(u.sid)) : "—") + "</small></span></a></td><td class=\"nw\">" + esc(ROLE[u.role] || u.role) + '</td><td style="font-weight:600">' + num(u.listings) +
-            '</td><td class="ust">' + (u.blocked ? '<span class="b bad">Bloklangan</span>' : '<span class="b ok">Faol</span>') + '</td><td class="nw mut">' + esc(PROV[u.provider] || u.provider || "—") +
+            '</td><td class="ust">' + (u.blocked ? '<span class="b bad">Bloklangan</span>' : '<span class="b ok">Faol</span>') + '</td><td class="nw mut">' + esc(PROV[provOf(u)] || provOf(u) || "—") +
             '</td><td class="nw mut">' + esc(PLAT[u.platform] || "—") + '</td><td class="nw mut">' + dOnly(u.created_at) + '</td><td class="nw mut">' + ago(u.last_seen || u.last_sign_in_at) +
             "</td></tr>";
         }).join("") + "</tbody></table></div>" + pager(UQ.page, UPS, r.total, "u")
@@ -719,7 +721,7 @@
       var dv = u.device || {};
       var h = '<div class="hd"><a href="#/users" class="btn soft" style="background:transparent;padding:0;color:var(--tx2)">' + ic("left", 18) + 'Foydalanuvchilar</a><div class="tools">' + reloadBtn() + themeBtn() + "</div></div>";
       h += '<section class="prof">' + av("pa", u.id, u.name, u.email) + '<div style="flex:1 1 260px;min-width:0;display:flex;flex-direction:column;gap:8px"><h1>' +
-        esc(u.name || "Ism kiritilmagan") + '</h1><span class="mut">' + esc(u.email || u.phone || "") + (u.provider ? " · " + esc(PROV[u.provider] || u.provider) + " orqali" : "") + "</span>" +
+        esc(u.name || "Ism kiritilmagan") + '</h1><span class="mut">' + esc(u.email || u.phone || "") + (provOf(u) ? " · " + esc(PROV[provOf(u)] || provOf(u)) + " orqali" : "") + "</span>" +
         '<div class="row" style="gap:8px">' + (u.blocked ? '<span class="b bad">Bloklangan</span>' : '<span class="b ok">Faol</span>') +
         '<button type="button" class="b acc" data-role="' + esc(u.role || "") + '" style="border:0;cursor:pointer">' + esc(ROLE[u.role] || "Turi belgilanmagan") + " " + ic("edit", 13) + "</button>" + (dv.platform ? '<span class="b mut">' + esc(PLAT[dv.platform]) + "</span>" : "") +
         (dv.lang ? '<span class="b mut">' + esc(LANGN[dv.lang]) + " tili</span>" : "") + "</div></div>" +
