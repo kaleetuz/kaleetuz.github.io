@@ -438,8 +438,8 @@
       if (route().name !== "users") return;
       var c = r.counts || {};
       $(".hd p").textContent = "Jami " + num(c.all) + " ta ro'yxatdan o'tgan";
-      $("#uf").innerHTML = ordSort("users", [["all", "Hammasi"], ["active", "Faol"], ["blocked", "Bloklangan"], ["owner", "Mulk egalari"], ["buyer", "Xaridorlar"], ["realtor", "Rieltorlar"], ["android", "Android"], ["ios", "iOS"], ["ads", "Ads"]]).map(function (x) {
-        return '<button type="button" class="chip' + (UQ.f === x[0] ? " on" : "") + '" data-uf="' + x[0] + '" data-oid="' + x[0] + '" aria-pressed="' + (UQ.f === x[0]) + '"' + (x[0] === "ads" ? ' title="«Qayerdan bildingiz?» savoliga «Instagram reklamasi» deb javob berganlar"' : "") + '>' + x[1] + " <i>" + num(c[x[0]] || 0) + "</i></button>";
+      $("#uf").innerHTML = ordSort("users", [["all", "Hammasi"], ["active", "Faol"], ["blocked", "Bloklangan"], ["owner", "Mulk egalari"], ["buyer", "Xaridorlar"], ["realtor", "Rieltorlar"], ["android", "Android"], ["ios", "iOS"], ["ads", "Meta Ads"], ["tgads", "TG Ads"]]).map(function (x) {
+        return '<button type="button" class="chip' + (UQ.f === x[0] ? " on" : "") + '" data-uf="' + x[0] + '" data-oid="' + x[0] + '" aria-pressed="' + (UQ.f === x[0]) + '"' + (x[0] === "ads" ? ' title="Meta Ads: «Qayerdan bildingiz?» savoliga «Instagram reklamasi» deb javob berganlar"' : x[0] === "tgads" ? ' title="Telegram Ads: «Telegram» deb javob berib, Telegram Ads boshlangan kundan keyin ro\'yxatdan o\'tganlar"' : "") + '>' + x[1] + " <i>" + num(c[x[0]] || 0) + "</i></button>";
       }).join("") + ordBtn("users", "chip");
       var rows = r.rows || [];
       $("#ut").innerHTML = rows.length ? '<div class="tw"><table><thead><tr><th>Foydalanuvchi</th><th>Turi</th><th>E\'lonlar</th><th>Holat</th><th>Kirish usuli</th><th>Platforma</th><th>Ro\'yxatdan o\'tgan</th><th>Oxirgi faollik</th></tr></thead><tbody>' +
@@ -472,7 +472,10 @@
   var PLN = { start: "Rieltor Lite", pro: "Rieltor Pro", agency: "Rieltor Max" };
   var UBILL = null;
   /* «Qayerdan keldi», «Test hisob», rieltor sahifasi (✓) — app_update_27 */
-  var SRC = { "": "Belgilanmagan", ads: "Instagram reklamasi", telegram: "Telegram", friends: "Tanishlar", store: "App Store / Google Play", other: "Boshqa" };
+  var SRC = { "": "Belgilanmagan", ads: "Meta Ads (Instagram reklamasi)", telegram: "Telegram (sanaga qarab)", tgads: "Telegram Ads", tg_org: "Telegram — reklamasiz",
+    friends: "Tanishlar", store: "App Store / Google Play", other: "Boshqa" };
+  var SRCU = { ads: "Instagram reklamasi", telegram: "Telegram", friends: "Tanishlar", store: "App Store / Google Play", other: "Boshqa" };
+  var CHN = { meta: "Meta Ads", tg: "Telegram Ads", org: "O'zi kelgan (reklamasiz)" };
   function userMeta(id) {
     var box = $("#umeta"); if (!box) return;
     rpc("admin_user_meta", { p_user: id }).then(function (m) {
@@ -480,8 +483,10 @@
       var rx = m.rx || {}, on = !!m.rx_plan;
       var h = '<h2>Manba va rieltor sahifasi</h2><dl class="kv">' +
         '<dt>Qayerdan keldi</dt><dd><select id="usrc" aria-label="Qayerdan keldi" style="font:inherit;padding:6px 8px;border-radius:8px;border:1px solid var(--ln);background:var(--card);color:var(--tx)">' +
-        Object.keys(SRC).map(function (k) { return '<option value="' + k + '"' + (m.src === k ? " selected" : "") + ">" + SRC[k] + "</option>" }).join("") + "</select>" +
-        '<small class="mut" style="display:block;margin-top:4px">Foydalanuvchi javobi: ' + esc(SRC[m.src_user] || "javob bermagan") + (m.src_admin ? " · admin o'zgartirgan" : "") + "</small></dd>" +
+        Object.keys(SRC).filter(function (k) { return m.chan != null || (k !== "tgads" && k !== "tg_org") }).map(function (k) { return '<option value="' + k + '"' + (m.src === k ? " selected" : "") + ">" + SRC[k] + "</option>" }).join("") + "</select>" +
+        '<small class="mut" style="display:block;margin-top:4px">Foydalanuvchi javobi: ' + esc(SRCU[m.src_user] || "javob bermagan") + (m.src_admin ? " · admin o'zgartirgan" : "") + "</small>" +
+        (m.chan ? '<small style="display:block;margin-top:2px">Hisoblanadi: <b>' + esc(CHN[m.chan] || m.chan) + "</b>" +
+          (m.src === "telegram" ? ' <span class="mut">· ' + (m.tg_since ? "Telegram Ads " + dmy(m.tg_since) + " dan boshlangan" : "Telegram Ads boshlangan kun kiritilmagan") + "</span>" : "") + "</small>" : "") + "</dd>" +
         '<dt>Test hisob</dt><dd><label style="display:inline-flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="utest"' + (m.test ? " checked" : "") + '> Statistikada hisoblanmasin</label></dd>' +
         "<dt>Rieltor sahifasi</dt><dd>" + (on ? esc(PLN[m.rx_plan] || m.rx_plan) : '<span class="mut">Rieltor Pro / Max tarifi yo\'q</span>') + "</dd>";
       if (on || rx.ver) {
@@ -1005,6 +1010,7 @@
      (reklamadan va o'zi kelganlar birga) — "1 ta foydalanuvchi narxi" shuning uchun taxminiy. */
   var ADP = load("kaleet.admin.adper") || "30", ADR = load("kaleet.admin.adrange") || null;
   var ADSET = null, ADCACHE = {}, ADBUD = null, ADL = null;
+  var ADCH = load("kaleet.admin.adch") === "tg" ? "tg" : "meta", ADRATE = 0, TGSINCE = null, TGL = 0;
   var ADST = { ACTIVE: ["Faol", "ok"], PAUSED: ["To'xtatilgan", "mut"], CAMPAIGN_PAUSED: ["To'xtatilgan", "mut"], ADSET_PAUSED: ["To'xtatilgan", "mut"],
     PENDING_REVIEW: ["Ko'rib chiqilmoqda", "warn"], IN_PROCESS: ["Ko'rib chiqilmoqda", "warn"], WITH_ISSUES: ["Muammo bor", "bad"], DISAPPROVED: ["Rad etilgan", "bad"],
     DELETED: ["O'chirilgan", "mut"], ARCHIVED: ["Arxivda", "mut"] };
@@ -1043,17 +1049,22 @@
   function adsPage(force) {
     if (!ME || ME.role !== "developer") { location.hash = "#/"; return }
     var seg = [["today", "Bugun"], ["7", "7 kun"], ["30", "30 kun"], ["90", "90 kun"], ["max", "Maksimum"], ["custom", "Boshqa davr"]];
-    root.innerHTML = shell("ads", header("Reklama", "Meta Ads · Kaleet reklama hisobi",
-      '<button class="btn soft" type="button" data-adx="set">' + ic("edit", 18) + "Sozlamalar</button>") +
+    var tg = ADCH === "tg";
+    root.innerHTML = shell("ads", header("Reklama", tg ? "Telegram Ads · sarf qo'lda kiritiladi" : "Meta Ads · Kaleet reklama hisobi",
+      tg ? '<button class="btn soft" type="button" data-tgx="set">' + ic("edit", 18) + "Sozlamalar</button>" : '<button class="btn soft" type="button" data-adx="set">' + ic("edit", 18) + "Sozlamalar</button>") +
+      '<div class="adch" role="tablist" aria-label="Reklama kanali">' + [["meta", "Meta Ads"], ["tg", "Telegram Ads"]].map(function (c) {
+        return '<button type="button" role="tab" data-adch="' + c[0] + '" class="' + (ADCH === c[0] ? "on" : "") + '" aria-selected="' + (ADCH === c[0]) + '">' + c[1] + "</button>";
+      }).join("") + "</div>" +
       '<div class="seg adseg" role="group" aria-label="Davr">' + seg.map(function (p) {
         return '<button type="button" data-adp="' + p[0] + '" class="' + (ADP === p[0] ? "on" : "") + '" aria-pressed="' + (ADP === p[0]) + '">' +
           (p[0] === "custom" && ADP === "custom" && ADR ? dm(ADR.s) + " – " + dm(ADR.u) : p[1]) + "</button>";
       }).join("") + "</div>" +
-      '<div id="adbud"></div><div id="adb"><div class="loading">Meta\'dan ma\'lumot olinmoqda…</div></div>');
+      (tg ? "" : '<div id="adbud"></div>') + '<div id="adb"><div class="loading">' + (tg ? "Yuklanmoqda…" : "Meta\'dan ma\'lumot olinmoqda…") + "</div></div>");
     var setP = ADSET && !force ? Promise.resolve(ADSET) : rpc("admin_ads_settings").catch(function (e) { ADSET = { _err: e }; return ADSET });
     setP.then(function (st) {
       ADSET = st || {};
       if (route().name !== "ads") return;
+      if (ADCH === "tg") { tgLoad(); return }
       budLoad(force);
       if (ADSET._err) { $("#adb").innerHTML = adSetupCard("nosql"); return }
       var g = adRange(), key = g.s + "|" + g.u, c = ADCACHE[key];
@@ -1090,6 +1101,9 @@
 
   function adDraw(m, db, g) {
     var A = m.account || {}, cur = A.currency || "USD", rt = adRate(m), T = m.total || {}, days = db && db.days || [];
+    if (rt) ADRATE = rt;
+    var tgu = 0, revM = 0, hasCh = days.some(function (x) { return x.users_tgads != null });
+    days.forEach(function (x) { tgu += x.users_tgads || 0; revM += +x.revenue_ads || 0 });
     var sp = +T.spend || 0, spU = toU(sp, cur, rt), spS = toS(sp, cur, rt);
     var nu = 0, nl = 0, rev = 0, nb = 0, ua = 0, la = 0, utg = 0, ufr = 0, ust = 0, unk = 0, hasSrc = false;
     days.forEach(function (x) { nu += x.users; nl += x.listings; rev += +x.revenue || 0; nb += x.buys || 0;
@@ -1104,7 +1118,7 @@
     var metaU = actMax(T, RXU), metaL = actMax(T, RXL);
     /* Asosiy hisob: foydalanuvchining «Qayerdan bildingiz?» javobi (admin tuzatishi bilan), test hisoblarsiz.
        Meta'ning o'z raqami — qo'shimcha ma'lumot sifatida */
-    var mu = hasSrc ? ua : metaU, ml = hasSrc ? la : metaL, org = Math.max(0, nu - mu);
+    var mu = hasSrc ? ua : metaU, ml = hasSrc ? la : metaL, org = Math.max(0, nu - mu - tgu);
     var per = function (n) { return n && sp ? (spS ? som(Math.round(spS / n)) : "") + ' <span class="mut">· ' + usd(spU / n) + "</span>" : "—" };
     var h = "";
     if (m.warn && m.warn.length) h += '<div class="note" role="note" style="margin-bottom:16px">' + ic("alert", 18) + "<span>Ba'zi ma'lumotlarni Meta bermadi: " + esc(m.warn.join(" · ")) + "</span></div>";
@@ -1112,7 +1126,7 @@
     /* foydalanuvchilar: jami → o'zi kelganlar → Meta Ads'dan */
     h += '<section class="kpis k3" aria-label="Yangi foydalanuvchilar" style="margin-bottom:16px">' +
       kpi("Yangi foydalanuvchilar", num(nu), '<span class="s">davrda ro\'yxatdan o\'tganlar' + (hasSrc ? " · test hisoblarsiz" : " (hammasi)") + '</span>') +
-      kpi("O'zi kelganlar", num(org), '<span class="s">' + (hasSrc ? "Telegram " + num(utg) + " · tanishlar " + num(ufr) + " · do'kon " + num(ust) + " · javobsiz " + num(unk) : "reklamasiz: qidiruv, tanishlar, Telegram") + '</span>') +
+      kpi("O'zi kelganlar", num(org), '<span class="s">' + (hasSrc ? (hasCh ? "Telegram Ads'dan " + num(tgu) + " (alohida) · " : "") + "Telegram " + num(utg) + " · tanishlar " + num(ufr) + " · do'kon " + num(ust) + " · javobsiz " + num(unk) : "reklamasiz: qidiruv, tanishlar, Telegram") + '</span>') +
       kpi("Meta Ads'dan", '<span style="color:var(--acc)">' + num(mu) + "</span>", '<span class="s">' + (mu ? "1 ta foydalanuvchi: " + per(mu) : hasSrc ? "Hali hech kim «Instagram reklamasi» deb javob bermagan" : "Meta hali ro'yxatdan o'tishni reklamaga bog'lamagan") +
         (hasSrc ? " · Meta hisobi: " + num(metaU) : "") + "</span>") +
       "</section>";
@@ -1120,9 +1134,12 @@
       kpi("Reklama sarfi", usd(spU), '<span class="s">' + (rt || cur === "UZS" ? "≈ " + som(Math.round(spS)) : "Dollar kursi olinmadi") +
         (m.budget && m.budget.daily ? " · kunlik byudjet " + usd(toU(m.budget.daily, cur, rt)) + " (" + m.budget.n + " ta faol)" : "") + "</span>") +
       kpi("Reklama orqali e'lonlar", num(ml), '<span class="s">' + (ml ? "1 ta e'lon: " + per(ml) : hasSrc ? "Reklamadan kelganlar hali e'lon joylamagan" : "Meta hali e'lonni reklamaga bog'lamagan") + (hasSrc ? " · Meta hisobi: " + num(metaL) : "") + "</span>") +
+      (hasCh ? kpi("Meta'dan kelganlar to'lovi", num(revM) + ' <small style="font-size:15px;font-weight:600">so\'m</small>',
+ '<span class="s ' + (revM - spS >= 0 && revM ? "up" : "") + '">' + (spS ? "ROAS " + Math.round(revM / spS * 100) + "% · " + (revM - spS >= 0 ? "foyda " : "zarar ") + som(Math.abs(Math.round(revM - spS))) + " · " : "") +
+            "jami tushum " + som(rev) + (test ? " · sinov to'lovlarisiz" : "") + "</span>") :
       kpi("Pullik xizmatlar tushumi", num(rev) + ' <small style="font-size:15px;font-weight:600">so\'m</small>',
  '<span class="s ' + (rev - spS >= 0 && rev ? "up" : "") + '">' + (spS ? "ROAS " + Math.round(rev / spS * 100) + "% · " + (rev - spS >= 0 ? "foyda " : "zarar ") + som(Math.abs(Math.round(rev - spS))) : "") +
-            (nb ? " · " + num(nb) + " ta xarid" : "") + (test ? " · sinov to'lovlarisiz" : "") + "</span>") +
+            (nb ? " · " + num(nb) + " ta xarid" : "") + (test ? " · sinov to'lovlarisiz" : "") + "</span>")) +
       "</section>";
 
     /* kunlik grafik: sarf, foydalanuvchilar, e'lonlar — har biri o'z shkalasida */
@@ -1178,6 +1195,107 @@
       (rt ? " · 1 $ = " + num(rt) + " so'm (" + (ADSET && ADSET.rate ? "qo'lda kiritilgan" : esc(m.rate && m.rate.src || "")) + ")" : "") +
       " · Meta ma'lumoti " + dt(m.ts) + " holatiga</p>";
     $("#adb").innerHTML = h;
+  }
+
+  /* ---------- Telegram Ads: API yo'q — sarf qo'lda, natija «Qayerdan bildingiz?» javobidan ---------- */
+  function tgLoad() {
+    var g = adRange(), my = ++TGL, known = !!TGSINCE;
+    if (ADP === "max" || !g.s) g.s = TGSINCE || addD(g.u, -89);
+    rpc("admin_ads_data", { p_since: g.s, p_until: g.u }).then(function (db) {
+      if (my !== TGL || route().name !== "ads" || ADCH !== "tg") return;
+      if (db && db.tg_since !== undefined) TGSINCE = db.tg_since;
+      if (ADP === "max" && !known && db && db.tg_since) { tgLoad(); return }
+      tgDraw(db || {}, { s: db && db.since || g.s, u: db && db.until || g.u });
+    }).catch(function (e) { if (route().name === "ads") $("#adb").innerHTML = '<div class="card empty">' + esc(errText(e)) + "</div>" });
+  }
+  function tgDraw(db, g) {
+    var el = $("#adb"); if (!el) return;
+    if (db.tg_since === undefined) {
+      el.innerHTML = '<div class="card"><h2>Baza hali yangilanmagan</h2><p class="mut" style="margin:0;font-size:14px">Telegram Ads hisobi uchun Supabase → SQL Editor\'da <b>app_update_38.sql</b> ni ishga tushiring.</p></div>';
+      return;
+    }
+    var days = db.days || [], sp = db.tg_spend || [], rt = adRate(null) || ADRATE;
+    var nu = 0, tu = 0, mu = 0, tl = 0, rv = 0, rvAll = 0, utg = 0, ufr = 0, ust = 0, unk = 0, spU = 0, byDay = {};
+    days.forEach(function (x) { nu += x.users; tu += x.users_tgads || 0; mu += x.users_ads || 0; tl += x.listings_tgads || 0; rv += +x.revenue_tgads || 0; rvAll += +x.revenue || 0;
+      utg += x.users_tg || 0; ufr += x.users_friends || 0; ust += x.users_store || 0; unk += x.users_unknown || 0 });
+    sp.forEach(function (x) { spU += +x.amount; byDay[x.day] = (byDay[x.day] || 0) + +x.amount });
+    var spS = rt ? spU * rt : 0, org = Math.max(0, nu - mu - tu);
+    var per = function (n) { return n && spU ? (rt ? som(Math.round(spS / n)) : "") + ' <span class="mut">· ' + usd(spU / n) + "</span>" : "—" };
+    var h = "";
+    if (!db.tg_since) h += '<section class="card adbud"><div class="ch"><div><h2>Telegram Ads boshlangan kun</h2><span>Shu kundan keyin «Telegram» deb javob berib ro\'yxatdan o\'tganlar Telegram Ads\'dan kelgan deb hisoblanadi. Undan oldingilar — o\'zi kelganlar.</span></div>' +
+      '<button class="btn pri" type="button" data-tgx="set">Kunni kiritish</button></div></section>';
+    h += '<section class="kpis k3" aria-label="Yangi foydalanuvchilar" style="margin-bottom:16px">' +
+      kpi("Yangi foydalanuvchilar", num(nu), '<span class="s">davrda ro\'yxatdan o\'tganlar · test hisoblarsiz</span>') +
+      kpi("O'zi kelganlar", num(org), '<span class="s">Meta Ads\'dan ' + num(mu) + " (alohida) · Telegram " + num(utg) + " · tanishlar " + num(ufr) + " · do'kon " + num(ust) + " · javobsiz " + num(unk) + "</span>") +
+      kpi("Telegram Ads'dan", '<span style="color:var(--kst)">' + num(tu) + "</span>", '<span class="s">' + (tu ? "1 ta foydalanuvchi: " + per(tu) : db.tg_since ? "Hali hech kim kelmagan" : "Boshlangan kun kiritilmagan") + "</span>") +
+      "</section>";
+    h += '<section class="kpis k3" aria-label="Asosiy ko\'rsatkichlar">' +
+      kpi("Reklama sarfi", usd(spU), '<span class="s">' + (spU ? (rt ? "≈ " + som(Math.round(spS)) + " · " : "") + sp.length + " ta yozuv" : "Bu davrda sarf kiritilmagan") + "</span>") +
+      kpi("Reklama orqali e'lonlar", num(tl), '<span class="s">' + (tl ? "1 ta e'lon: " + per(tl) : "Telegram Ads'dan kelganlar hali e'lon joylamagan") + "</span>") +
+      kpi("Telegram'dan kelganlar to'lovi", num(rv) + ' <small style="font-size:15px;font-weight:600">so\'m</small>',
+        '<span class="s ' + (rv && spS && rv >= spS ? "up" : "") + '">' + (spS ? "ROAS " + Math.round(rv / spS * 100) + "% · " + (rv - spS >= 0 ? "foyda " : "zarar ") + som(Math.abs(Math.round(rv - spS))) + " · " : "") +
+        "jami tushum " + som(rvAll) + (db.test ? " · sinov to'lovlarisiz" : "") + "</span>") +
+      "</section>";
+    var mx = { s: 0, u: 0, l: 0 }; days.forEach(function (x) { mx.s = Math.max(mx.s, byDay[x.day] || 0); mx.u = Math.max(mx.u, x.users_tgads || 0); mx.l = Math.max(mx.l, x.listings_tgads || 0) });
+    var every = innerWidth < 700 ? Math.max(1, Math.ceil(days.length / 6)) : days.length > 45 ? 14 : days.length > 31 ? 7 : days.length > 14 ? 3 : 1;
+    var chart = days.length ? '<div class="chart" role="img" aria-label="Kunlar bo\'yicha sarf va natija">' + days.map(function (x) {
+      var s = byDay[x.day] || 0, u = x.users_tgads || 0, l = x.listings_tgads || 0, t = dm(x.day) + ": " + usd(s) + " sarf, " + u + " ta foydalanuvchi, " + l + " ta e'lon";
+      return '<div class="d" title="' + esc(t) + '"><span style="height:' + (mx.s ? s / mx.s * 100 : 0) + '%;background:var(--ks)"></span><span style="height:' + (mx.u ? u / mx.u * 100 : 0) +
+        '%;background:var(--tx)"></span><span style="height:' + (mx.l ? l / mx.l * 100 : 0) + '%;background:var(--kg)"></span></div>';
+    }).join("") + '</div><div class="xl" aria-hidden="true">' + days.map(function (x, i) { return "<span>" + ((days.length - 1 - i) % every === 0 ? esc(x.day.slice(8, 10)) : "") + "</span>" }).join("") + "</div>" : '<div class="empty">Bu davrda ma\'lumot yo\'q</div>';
+    var list = sp.length ? '<div class="adtx">' + sp.map(function (x) {
+      return '<div class="li"><span><b>' + dmy(x.day) + "</b>" + (x.note ? '<small class="mut" style="display:block;font-size:13px">' + esc(x.note) + "</small>" : "") + '</span><span style="display:flex;align-items:center;gap:6px"><b>' + usd(x.amount) + "</b>" +
+        '<button class="ib ghost" type="button" data-tgdel="' + x.id + '" aria-label="O\'chirish" title="O\'chirish">' + ic("trash", 18) + "</button></span></div>";
+    }).join("") + "</div>" : '<div class="empty">Bu davrda sarf kiritilmagan</div>';
+    h += '<div class="split"><section class="card"><div class="ch"><div><h2>Sarf va natija</h2><span>' + dmy(g.s) + " – " + dmy(g.u) + "</span></div></div>" +
+      '<div class="lg"><span><i style="background:var(--ks)"></i>Reklama sarfi</span><span><i style="background:var(--tx)"></i>Telegram Ads\'dan ro\'yxatdan o\'tganlar</span><span><i style="background:var(--kg)"></i>Ular joylagan e\'lonlar</span></div>' + chart + "</section>" +
+      '<section class="card"><div class="ch"><h2>Sarflar</h2><button class="btn pri" type="button" data-tgx="add">' + ic("plus", 18) + "Sarf qo'shish</button></div>" + list + "</section></div>";
+    h += '<div class="note" role="note" style="margin-top:16px">' + ic("alert", 18) + "<span>Qanday hisoblanadi: «Qayerdan bildingiz?» savoliga <b>«Telegram»</b> deb javob berib, " +
+      (db.tg_since ? "<b>" + dmy(db.tg_since) + "</b> dan" : "Telegram Ads boshlangan kundan") + " keyin ro'yxatdan o'tganlar Telegram Ads'dan kelgan deb olinadi. «Instagram reklamasi» deganlar — Meta Ads. " +
+      "Kimdir reklamasiz (kanal yoki guruhdan) kelganini bilsangiz, foydalanuvchi kartasida manbani «Telegram — reklamasiz» qiling. Telegram Ads hisobini API orqali olib bo'lmaydi, shuning uchun sarfni Telegram Ads kabinetidan qarab shu yerga kiriting.</span></div>";
+    el.innerHTML = h;
+  }
+  function tgSetOpen() {
+    var t = ymd(new Date()), d = document.createElement("div"); d.className = "dlg";
+    d.innerHTML = '<form class="in" role="dialog" aria-modal="true" aria-labelledby="tg-t" novalidate><h2 id="tg-t">Telegram Ads sozlamalari</h2>' +
+      '<label class="field">Telegram Ads boshlangan kun<input name="s" type="date" value="' + esc(TGSINCE || t) + '" max="' + t + '"></label>' +
+      "<p style=\"margin-top:-8px\">Shu kundan boshlab «Telegram» deb javob berganlar Telegram Ads'dan kelgan deb hisoblanadi. Oldin ro'yxatdan o'tganlar — o'zi kelganlar bo'lib qoladi.</p>" +
+      '<div class="err" role="alert" hidden></div>' +
+      '<div class="acts"><button class="btn soft" type="button" data-x="0">Bekor qilish</button><button class="btn pri" type="submit">Saqlash</button></div></form>';
+    tgDlg(d, function (f, er, done) {
+      if (!f.s.value) { er.hidden = false; er.textContent = "Kunni tanlang."; return }
+      rpc("admin_tg_settings_save", { p_since: f.s.value }).then(function () { TGSINCE = f.s.value; done(); toast("Saqlandi."); adsPage() }).catch(function (e) { done(e) });
+    });
+  }
+  function tgAddOpen() {
+    var t = ymd(new Date()), d = document.createElement("div"); d.className = "dlg";
+    d.innerHTML = '<form class="in" role="dialog" aria-modal="true" aria-labelledby="ta-t" novalidate><h2 id="ta-t">Sarf qo\'shish</h2>' +
+      '<label class="field">Sarf (USD)<input name="a" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="Masalan: 25"></label>' +
+      "<p style=\"margin-top:-8px\">Telegram Ads kabinetidagi sarf. TON yoki EUR'da bo'lsa, dollarga aylantirib yozing.</p>" +
+      '<label class="field">Sana<input name="d" type="date" value="' + t + '" max="' + t + '"></label>' +
+      '<label class="field">Izoh (ixtiyoriy)<input name="n" type="text" maxlength="120" placeholder="Masalan: Uy-joy kanallari, 1-kampaniya"></label>' +
+      '<div class="err" role="alert" hidden></div>' +
+      '<div class="acts"><button class="btn soft" type="button" data-x="0">Bekor qilish</button><button class="btn pri" type="submit">Qo\'shish</button></div></form>';
+    tgDlg(d, function (f, er, done) {
+      var a = f.a.value.trim().replace(",", ".");
+      if (!(+a > 0)) { er.hidden = false; er.textContent = "Summani to'g'ri kiriting."; f.a.focus(); return }
+      if (!f.d.value) { er.hidden = false; er.textContent = "Sanani tanlang."; return }
+      rpc("admin_tg_spend_add", { p_day: f.d.value, p_amount: +a, p_note: f.n.value.trim() }).then(function () { done(); toast("Sarf qo'shildi."); tgLoad() }).catch(function (e) { done(e) });
+    });
+  }
+  function tgDlg(d, submit) {
+    document.body.appendChild(d);
+    var f = $("form", d), er = $(".err", f), b = $("button[type=submit]", f);
+    (f.a || f.s).focus();
+    function close() { d.remove(); document.removeEventListener("keydown", key) }
+    function key(e) { if (e.key === "Escape") close() }
+    document.addEventListener("keydown", key);
+    d.addEventListener("click", function (e) { if (e.target === d || e.target.closest('[data-x="0"]')) close() });
+    f.addEventListener("submit", function (e) {
+      e.preventDefault(); er.hidden = true; b.disabled = true;
+      submit(f, er, function (err) { if (err) { b.disabled = false; er.hidden = false; er.textContent = errText(err) } else close() });
+      if (!er.hidden) b.disabled = false;
+    });
   }
 
   /* To'lov chegarasi: sarf chegaraga yetganda Meta kartadan yechadi va hisob 0 dan boshlanadi */
@@ -1316,6 +1434,14 @@
       ADP = p.dataset.adp; save("kaleet.admin.adper", ADP); adsPage(); return;
     }
     if (x) { if (x.dataset.adx === "set") adSetOpen(); else if (x.dataset.adx === "bill") billOpen() }
+    var ch = e.target.closest("[data-adch]"), tx = e.target.closest("[data-tgx]"), td = e.target.closest("[data-tgdel]");
+    if (ch) { if (ch.dataset.adch !== ADCH) { ADCH = ch.dataset.adch; save("kaleet.admin.adch", ADCH); adsPage() } return }
+    if (tx) { if (tx.dataset.tgx === "set") tgSetOpen(); else tgAddOpen(); return }
+    if (td) {
+      ask({ title: "Sarfni o'chirish", text: "Bu yozuv hisobdan olib tashlanadi.", ok: "O'chirish", danger: true }).then(function (v) {
+        if (v) rpc("admin_tg_spend_del", { p_id: +td.dataset.tgdel }).then(function () { toast("O'chirildi."); tgLoad() }).catch(showErr);
+      });
+    }
   });
 
   /* ---------- 5. Shikoyatlar ---------- */
