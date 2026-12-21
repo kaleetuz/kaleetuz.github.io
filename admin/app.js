@@ -299,7 +299,7 @@
         (cnt ? '<span class="cnt">' + num(cnt) + "</span>" : "") + "</a>";
     }
     return '<div class="app"><aside class="side">' +
-      '<a class="brand" href="#/"><span class="logo" style="width:40px;height:40px"><img src="logo.png" alt=""></span><span><b>Kaleet</b><small>Admin panel</small></span></a>' +
+      '<a class="brand" href="#/" aria-label="Kaleet Admin"><span class="bkey">' + KEYSVG + '</span><span class="bwm"><b>Kaleet</b><span class="lgbadge">ADMIN</span></span></a>' +
       '<nav class="nav" aria-label="Asosiy menyu">' +
       ordSort("nav", [["stats", "#/", "stats", "Statistika"], ["users", "#/users", "users", "Foydalanuvchilar"],
         ["listings", "#/listings", "home", "E'lonlar", (NAVC.pending || 0) + (NAVC.review || 0)], ["post", "#/post", "plus", "E'lon qo'shish"], ["reports", "#/reports", "flag", "Shikoyatlar", NAVC.reports],

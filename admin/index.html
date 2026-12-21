@@ -454,10 +454,33 @@ body:has(.lg2){background:var(--card)}
  .lgb{height:calc(210px + env(safe-area-inset-top))}.lgk{width:48px}.lgw{margin-top:12px;font-size:28px}.lgr{margin-top:10px}.lgt{margin-top:8px;font-size:14px}
  .lgbox{gap:16px}.lgf .mid{padding:16px 0}.lgcm{padding-bottom:calc(12px + env(safe-area-inset-bottom))}
 }
+
+/* chap menyu (54a) */
+@media (min-width:821px){
+ .side{flex:0 0 260px;max-width:260px;padding:22px 14px 16px;gap:18px}
+ .brand{padding:0 6px;color:var(--tx)}
+ .bkey{width:40px;height:40px;border-radius:11px;background:#000;display:flex;align-items:center;justify-content:center;flex:none}
+ .bkey .lgk{width:24px;fill:#fff}
+ :root[data-theme=dark] .bkey{box-shadow:inset 0 0 0 1px rgba(255,255,255,.16)}
+ .bwm{display:flex;align-items:baseline;gap:8px}
+ .brand .bwm b{font-size:24px;font-weight:400;letter-spacing:-.03em;line-height:1.15}
+ .bwm .lgbadge{height:20px;padding:0 7px;border-radius:10px;font-size:10px;top:-4px}
+ .nav{gap:4px}
+ .nav a{min-height:44px;padding:0 14px;border-radius:12px;color:var(--tx);font-size:15px;font-weight:500}
+ .nav a:hover{background:var(--page);color:var(--tx)}
+ :root[data-theme=dark] .nav a:hover{background:var(--bg3)}
+ .nav a.on,.nav a.on:hover{background:var(--tx);color:var(--inv);font-weight:600}
+ .nav a.on svg{color:inherit}
+ .nav .cnt{background:var(--tx);color:var(--inv)}
+ .nav a.on .cnt{background:var(--inv);color:var(--tx)}
+ .me{border-radius:18px}
+ .me .av{width:38px;height:38px;border-radius:19px}.me .avx{background:var(--tx)!important;color:var(--inv)!important}
+ .me .ib.ghost{color:var(--tx)}
+}
 </style>
 </head>
 <body>
 <div id="root"><div class="loading">Yuklanmoqda…</div></div>
-<script src="app.js?v=20261222h"></script>
+<script src="app.js?v=20261222i"></script>
 </body>
 </html>
