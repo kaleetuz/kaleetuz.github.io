@@ -720,7 +720,7 @@
       if (route().name !== "user") return;
       var ls = u.listings_by_status || {}, total = 0; Object.keys(ls).forEach(function (k) { total += ls[k] });
       var dv = u.device || {};
-      var h = '<div class="hd"><a href="#/users" class="btn soft" style="background:transparent;padding:0;color:var(--tx2)">' + ic("left", 18) + 'Foydalanuvchilar</a><div class="tools">' + reloadBtn() + themeBtn() + "</div></div>";
+      var h = '<div class="hd"><a href="#/users" class="backb">' + ic("left", 22) + 'Foydalanuvchilar</a><div class="tools">' + reloadBtn() + themeBtn() + "</div></div>";
       h += '<section class="prof">' + av("pa", u.id, u.name, u.email) + '<div style="flex:1 1 260px;min-width:0;display:flex;flex-direction:column;gap:8px"><h1>' +
         esc(u.name || "Ism kiritilmagan") + '</h1><span class="mut">' + esc(u.email || u.phone || "") + (provOf(u) ? " · " + esc(PROV[provOf(u)] || provOf(u)) + " orqali" : "") + "</span>" +
         '<div class="row" style="gap:8px">' + (u.blocked ? '<span class="b bad">Bloklangan</span>' : '<span class="b ok">Faol</span>') +
@@ -902,7 +902,7 @@
     var rows = [["Turi", l.category], l.rooms ? ["Xonalar", l.rooms] : null, l.details ? ["Maydon", l.details] : null, ["Manzil", [l.address, l.city].filter(Boolean).join(", ")], l.repair ? ["Remont", l.repair] : null].filter(Boolean);
     var am = l.amenities || [], ph = kPhone(l);
     var gal = '<div class="dgal"><div class="dtr">' + (im.length ? im.map(function (u) { return '<div class="dsl" style="background-image:url(\'' + esc(u) + '\')"></div>' }).join("") : '<div class="dsl e">' + ic("photo", 48) + "</div>") + "</div>" +
-      '<button class="dbk" type="button" data-dwx="1" aria-label="Yopish">' + ic("left", 22) + "</button>" + '<span class="pbd">' + kBadges(l) + "</span>" +
+      '<button class="dbk" type="button" data-dwx="1" aria-label="Yopish">' + ic("left", 26) + "</button>" + '<span class="pbd">' + kBadges(l) + "</span>" +
       (im.length > 1 ? '<span class="dcnt">1 / ' + im.length + "</span>" : "") + "</div>";
     var app = gal + '<div class="dbody"><div class="dtop"><h2>' + esc(l.title) + '</h2><b>' + kPrice(l) + '</b></div><div class="dmeta">' + esc([l.address, l.city].filter(Boolean).join(", ")) + "</div>" +
       '<h4>Ma\'lumotlar</h4><div class="dtbl">' + rows.map(function (x) { return "<div><span>" + esc(x[0]) + "</span><b>" + esc(x[1]) + "</b></div>" }).join("") + "</div>" +
