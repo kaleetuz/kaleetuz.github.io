@@ -291,16 +291,17 @@
   function shell(active, body) {
     var dev = ME && ME.role === "developer";
     function a(id, href, icon, label, cnt) {
-      return '<a href="' + href + '" class="' + (active === id ? "on" : "") + '"' + (active === id ? ' aria-current="page"' : "") + ">" + ic(icon) + label +
+      return '<a href="' + href + '" data-oid="' + id + '" class="' + (active === id ? "on" : "") + '"' + (active === id ? ' aria-current="page"' : "") + ">" + ic(icon) + label +
         (cnt ? '<span class="cnt">' + num(cnt) + "</span>" : "") + "</a>";
     }
     return '<div class="app"><aside class="side">' +
       '<a class="brand" href="#/"><span class="logo" style="width:40px;height:40px"><img src="logo.png" alt=""></span><span><b>Kaleet</b><small>Admin panel</small></span></a>' +
       '<nav class="nav" aria-label="Asosiy menyu">' +
-      a("stats", "#/", "stats", "Statistika") + a("users", "#/users", "users", "Foydalanuvchilar") +
-      a("listings", "#/listings", "home", "E'lonlar", (NAVC.pending || 0) + (NAVC.review || 0)) + a("post", "#/post", "plus", "E'lon qo'shish") + a("reports", "#/reports", "flag", "Shikoyatlar", NAVC.reports) +
-      a("revenue", "#/revenue", "money", "Daromad") + (dev ? a("prices", "#/prices", "tag", "Narxlar") : "") +
-      (dev ? a("ads", "#/ads", "ads", "Reklama") + a("roadmap", "#/roadmap", "map", "Roadmap") + a("admins", "#/admins", "shield", "Adminlar") : "") + "</nav>" +
+      ordSort("nav", [["stats", "#/", "stats", "Statistika"], ["users", "#/users", "users", "Foydalanuvchilar"],
+        ["listings", "#/listings", "home", "E'lonlar", (NAVC.pending || 0) + (NAVC.review || 0)], ["post", "#/post", "plus", "E'lon qo'shish"], ["reports", "#/reports", "flag", "Shikoyatlar", NAVC.reports],
+        ["revenue", "#/revenue", "money", "Daromad"]].concat(dev ? [["prices", "#/prices", "tag", "Narxlar"], ["ads", "#/ads", "ads", "Reklama"], ["roadmap", "#/roadmap", "map", "Roadmap"], ["admins", "#/admins", "shield", "Adminlar"]] : []))
+        .map(function (x) { return a(x[0], x[1], x[2], x[3], x[4]) }).join("") +
+      '<button type="button" class="navord ordb" data-ord="nav" aria-label="Menyu tartibini o\'zgartirish">' + ic("sort", 18) + "<span>Tartibni o'zgartirish</span></button></nav>" +
       '<div class="me">' + av("av", "", ME && (ME.name || ME.login)) + '<span class="who"><b>' + esc(ME && (ME.name || ME.login) || "") +
       "</b><small>" + (dev ? "Dasturchi" : "Moderator") + "</small></span>" +
       '<button class="ib ghost" type="button" data-act="logout" aria-label="Chiqish">' + ic("out") + "</button></div>" +
@@ -789,7 +790,7 @@
     var b = e.target.closest && e.target.closest("[data-ord]"); if (!b) return;
     e.stopPropagation(); e.preventDefault();
     var box = b.parentElement, on = box.classList.toggle("ordm");
-    b.innerHTML = on ? (b.classList.contains("tab") ? ic("check", 16) : "Tayyor") : ic("sort", 16); b.title = on ? "Tayyor" : "Tartibni o'zgartirish"; b.classList.toggle("on", on);
+    b.innerHTML = b.classList.contains("navord") ? ic(on ? "check" : "sort", 18) + "<span>" + (on ? "Tayyor" : "Tartibni o'zgartirish") + "</span>" : on ? (b.classList.contains("tab") ? ic("check", 16) : "Tayyor") : ic("sort", 16); b.title = on ? "Tayyor" : "Tartibni o'zgartirish"; b.classList.toggle("on", on);
     if (!on) save(ORDK + b.dataset.ord, $$("[data-oid]", box).map(function (x) { return x.dataset.oid }));
   }, true);
   /* tartiblash rejimida: tugmani bosish filtrlamaydi, faqat sudraladi */
@@ -801,9 +802,10 @@
   document.addEventListener("pointermove", function (e) {
     if (!ORDS) return; var box = ORDS.parentElement, br = box.getBoundingClientRect();
     if (e.clientX > br.right - 40) box.scrollLeft += 12; else if (e.clientX < br.left + 40) box.scrollLeft -= 12;   // telefonda chetga yaqinlashganda o'zi suriladi
-    var over = $$("[data-oid]", box).filter(function (x) { if (x === ORDS) return false; var r = x.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top - 8 && e.clientY <= r.bottom + 8 })[0];
+    var col = getComputedStyle(box).flexDirection === "column";   // chap menyu — ustun bo'lib joylashgan
+    var over = $$("[data-oid]", box).filter(function (x) { if (x === ORDS) return false; var r = x.getBoundingClientRect(); return col ? e.clientY >= r.top && e.clientY <= r.bottom : e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top - 8 && e.clientY <= r.bottom + 8 })[0];
     if (!over) return; var r = over.getBoundingClientRect();
-    if (e.clientX < r.left + r.width / 2) box.insertBefore(ORDS, over); else box.insertBefore(ORDS, over.nextSibling);
+    if (col ? e.clientY < r.top + r.height / 2 : e.clientX < r.left + r.width / 2) box.insertBefore(ORDS, over); else box.insertBefore(ORDS, over.nextSibling);
   });
   function ordEnd() { if (ORDS) { ORDS.classList.remove("drag"); ORDS = null } }
   document.addEventListener("pointerup", ordEnd); document.addEventListener("pointercancel", ordEnd);
