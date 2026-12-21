@@ -151,15 +151,15 @@
       var d = document.createElement("div"); d.className = "dlg";
       d.innerHTML = '<div class="in" role="dialog" aria-modal="true" aria-labelledby="dlg-t"><h2 id="dlg-t">' + esc(o.title) + "</h2>" +
         (o.text ? "<p>" + esc(o.text) + "</p>" : "") +
-        (o.input ? '<label class="field">' + esc(o.input) + '<textarea maxlength="' + (o.max || 300) + '" placeholder="' + esc(o.ph || "") + '"></textarea></label>' : "") +
+        (o.input ? '<label class="field">' + esc(o.input) + (o.single ? '<input class="aski" type="text" maxlength="' + (o.max || 300) + '" placeholder="' + esc(o.ph || "") + '" value="' + esc(o.val || "") + '">' : '<textarea maxlength="' + (o.max || 300) + '" placeholder="' + esc(o.ph || "") + '"></textarea>') + '</label>' : "") +
         (o.word ? '<label class="field"><span>Tasdiqlash uchun katta harflarda <b style="color:var(--tx)">' + esc(o.word) + '</b> deb yozing</span><input type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="' + esc(o.word) + '"></label>' : "") +
         '<div class="acts"><button class="btn soft" type="button" data-x="0">Bekor qilish</button><button class="btn ' + (o.danger ? "bad" : "pri") + '" type="button" data-x="1"' + (o.word ? " disabled" : "") + ">" + esc(o.ok || "Tasdiqlash") + "</button></div></div>";
       document.body.appendChild(d);
-      var ta = $("textarea", d), wi = o.word ? $("input", d) : null, okb = $('[data-x="1"]', d);
+      var ta = $("textarea", d) || $(".aski", d), wi = o.word ? $("input", d) : null, okb = $('[data-x="1"]', d);
       (ta || wi || okb).focus();
       if (wi) wi.addEventListener("input", function () { okb.disabled = wi.value.trim() !== o.word });
       function done(v) { d.remove(); document.removeEventListener("keydown", key); res(v) }
-      function key(e) { if (e.key === "Escape") done(null); else if (e.key === "Enter" && wi && !okb.disabled) done(true) }
+      function key(e) { if (e.key === "Escape") done(null); else if (e.key === "Enter" && wi && !okb.disabled) done(true); else if (e.key === "Enter" && o.single && e.target === ta) { e.preventDefault(); okb.click() } }
       document.addEventListener("keydown", key);
       d.addEventListener("click", function (e) {
         if (e.target === d) return done(null);
@@ -1482,7 +1482,7 @@
       $("#ab").innerHTML = '<div class="split"><section class="card flush"><div style="padding:18px 20px 8px"><h2 style="font-size:18px">Panelga kira oladiganlar</h2></div><div class="tw"><table style="min-width:620px"><thead><tr><th>Admin / login</th><th>Rol</th><th>Qo\'shilgan</th><th>Oxirgi kirish</th><th><span class="sr">Amal</span></th></tr></thead><tbody>' +
         rows.map(function (a) {
           return '<tr><td><span class="u">' + av("ua", a.user_id, a.display_name || a.login) + "<span><b>" + esc(a.display_name || a.login) + (a.me ? " (siz)" : "") + "</b><small>" + esc(a.login) +
-            "</small></span></span></td><td>" + (a.role === "developer" ? '<span class="b acc">Dasturchi</span>' : '<span class="b mut">Moderator</span>') + '</td><td class="nw mut">' + dOnly(a.created_at) +
+            "</small></span>" + '<button class="ib ghost renb" type="button" title="Ismni o\'zgartirish" aria-label="Ismni o\'zgartirish" data-ren="' + esc(a.login) + '" data-rl="' + esc(a.role) + '" data-nm="' + esc(a.display_name || "") + '">' + ic("edit", 18) + "</button>" + "</span></td><td>" + (a.role === "developer" ? '<span class="b acc">Dasturchi</span>' : '<span class="b mut">Moderator</span>') + '</td><td class="nw mut">' + dOnly(a.created_at) +
             '</td><td class="nw mut">' + ago(a.last_sign_in_at) + '</td><td style="text-align:right">' + (a.me ? "" : '<button class="btn soft" type="button" style="color:var(--bad)" data-rm="' + esc(a.user_id) + '" data-n="' + esc(a.login) + '">Olib tashlash</button>') + "</td></tr>";
         }).join("") + "</tbody></table></div></section>" +
         '<section class="card"><h2>Yangi admin qo\'shish</h2><form id="af" style="display:flex;flex-direction:column;gap:14px">' +
@@ -1520,6 +1520,19 @@
       return;
     }
     if (e.target.closest('[data-act="rmadd"]')) { rmEdit(null); return }
+    var ren = e.target.closest("[data-ren]");
+    if (ren) {
+      var rd = ren.dataset;
+      ask({ title: "Ismni o'zgartirish", text: "Login: " + rd.ren, input: "Ism", single: true, val: rd.nm, max: 60, ph: "Masalan: Abdulaziz", required: true, ok: "Saqlash" }).then(function (v) {
+        if (!v) return;
+        rpc("admin_set_role", { p_login: rd.ren, p_role: rd.rl, p_name: v }).then(function () {
+          toast("Ism saqlandi.");
+          if (ME && ME.login && ME.login.toLowerCase() === rd.ren.toLowerCase()) ME.name = v;
+          adminsPage();
+        }).catch(showErr);
+      });
+      return;
+    }
     var t = e.target.closest("[data-act],[data-per],[data-uf],[data-pg],[data-ls],[data-mod],[data-rs],[data-rep],[data-rm],[data-rev],[data-del],[data-rper],[data-open],[data-dwx],[data-promo],[data-dmore],[data-role],[data-rxok]"); if (!t) return;
     var d = t.dataset, uid = d.uid || root.dataset.user;
     if (d.act === "theme") { save(TK, theme() === "dark" ? "light" : "dark"); applyTheme(); $$('[data-act="theme"]').forEach(function (b) { b.innerHTML = ic(theme() === "dark" ? "sun" : "moon") }); return }
