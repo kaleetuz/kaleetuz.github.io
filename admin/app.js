@@ -127,7 +127,8 @@
     check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
     map: '<path d="M9 4 3 6.5V20l6-2.5 6 2.5 6-2.5V4l-6 2.5L9 4Z"/><path d="M9 4v13.5M15 6.5V20"/>',
     edit: '<path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/>',
-    ads: '<path d="M4 10v4a1 1 0 0 0 1 1h2l6 4V5L7 9H5a1 1 0 0 0-1 1Z"/><path d="M16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11"/>'
+    ads: '<path d="M4 10v4a1 1 0 0 0 1 1h2l6 4V5L7 9H5a1 1 0 0 0-1 1Z"/><path d="M16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11"/>',
+    sort: '<path d="M7 4v16M3.5 7.5 7 4l3.5 3.5M17 20V4M13.5 16.5 17 20l3.5-3.5"/>'
   };
   function ic(n, s) { return '<svg width="' + (s || 20) + '" height="' + (s || 20) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + I[n] + "</svg>" }
 
@@ -428,9 +429,9 @@
       if (route().name !== "users") return;
       var c = r.counts || {};
       $(".hd p").textContent = "Jami " + num(c.all) + " ta ro'yxatdan o'tgan";
-      $("#uf").innerHTML = [["all", "Hammasi"], ["active", "Faol"], ["blocked", "Bloklangan"], ["owner", "Mulk egalari"], ["buyer", "Xaridorlar"], ["realtor", "Rieltorlar"]].map(function (x) {
-        return '<button type="button" class="chip' + (UQ.f === x[0] ? " on" : "") + '" data-uf="' + x[0] + '" aria-pressed="' + (UQ.f === x[0]) + '">' + x[1] + " <i>" + num(c[x[0]] || 0) + "</i></button>";
-      }).join("");
+      $("#uf").innerHTML = ordSort("users", [["all", "Hammasi"], ["active", "Faol"], ["blocked", "Bloklangan"], ["owner", "Mulk egalari"], ["buyer", "Xaridorlar"], ["realtor", "Rieltorlar"], ["android", "Android"], ["ios", "iOS"], ["ads", "Ads"]]).map(function (x) {
+        return '<button type="button" class="chip' + (UQ.f === x[0] ? " on" : "") + '" data-uf="' + x[0] + '" data-oid="' + x[0] + '" aria-pressed="' + (UQ.f === x[0]) + '"' + (x[0] === "ads" ? ' title="«Qayerdan bildingiz?» savoliga «Instagram reklamasi» deb javob berganlar"' : "") + '>' + x[1] + " <i>" + num(c[x[0]] || 0) + "</i></button>";
+      }).join("") + ordBtn("users", "chip");
       var rows = r.rows || [];
       $("#ut").innerHTML = rows.length ? '<div class="tw"><table><thead><tr><th>Foydalanuvchi</th><th>Turi</th><th>E\'lonlar</th><th>Holat</th><th>Kirish usuli</th><th>Platforma</th><th>Ro\'yxatdan o\'tgan</th><th>Oxirgi faollik</th></tr></thead><tbody>' +
         rows.map(function (u) {
@@ -774,6 +775,36 @@
   }
 
   /* ---------- 4. E'lonlar ---------- */
+  /* Filtr tugmalari tartibi: foydalanuvchi o'zi sudrab joylashtiradi, shu brauzerda saqlanadi */
+  var ORDK = "kaleet.admin.ord.";
+  function ordSort(key, arr) {
+    var o = load(ORDK + key); if (!o || !o.length) return arr;
+    return arr.slice().sort(function (a, b) { var i = o.indexOf(a[0]), j = o.indexOf(b[0]); return (i < 0 ? 999 + arr.indexOf(a) : i) - (j < 0 ? 999 + arr.indexOf(b) : j) });
+  }
+  function ordBtn(key, cls) { return '<button type="button" class="' + cls + ' ordb" data-ord="' + key + '" aria-label="Tugmalar tartibini o\'zgartirish" title="Tartibni o\'zgartirish">' + ic("sort", 16) + "</button>" }
+  var ORDS = null;
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-ord]"); if (!b) return;
+    e.stopPropagation(); e.preventDefault();
+    var box = b.parentElement, on = box.classList.toggle("ordm");
+    b.innerHTML = on ? (b.classList.contains("tab") ? ic("check", 16) : "Tayyor") : ic("sort", 16); b.title = on ? "Tayyor" : "Tartibni o'zgartirish"; b.classList.toggle("on", on);
+    if (!on) save(ORDK + b.dataset.ord, $$("[data-oid]", box).map(function (x) { return x.dataset.oid }));
+  }, true);
+  /* tartiblash rejimida: tugmani bosish filtrlamaydi, faqat sudraladi */
+  document.addEventListener("click", function (e) { var c = e.target.closest && e.target.closest(".ordm [data-oid]"); if (c) { e.stopPropagation(); e.preventDefault() } }, true);
+  document.addEventListener("pointerdown", function (e) {
+    var c = e.target.closest && e.target.closest(".ordm [data-oid]"); if (!c) return;
+    e.preventDefault(); ORDS = c; c.classList.add("drag"); try { c.setPointerCapture(e.pointerId) } catch (x) {}
+  });
+  document.addEventListener("pointermove", function (e) {
+    if (!ORDS) return; var box = ORDS.parentElement, br = box.getBoundingClientRect();
+    if (e.clientX > br.right - 40) box.scrollLeft += 12; else if (e.clientX < br.left + 40) box.scrollLeft -= 12;   // telefonda chetga yaqinlashganda o'zi suriladi
+    var over = $$("[data-oid]", box).filter(function (x) { if (x === ORDS) return false; var r = x.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top - 8 && e.clientY <= r.bottom + 8 })[0];
+    if (!over) return; var r = over.getBoundingClientRect();
+    if (e.clientX < r.left + r.width / 2) box.insertBefore(ORDS, over); else box.insertBefore(ORDS, over.nextSibling);
+  });
+  function ordEnd() { if (ORDS) { ORDS.classList.remove("drag"); ORDS = null } }
+  document.addEventListener("pointerup", ordEnd); document.addEventListener("pointercancel", ordEnd);
   var LQ = { s: "active", q: "", cat: "", city: "", page: 0 }, LPS = 24;
   function listingsPage() {
     var p = route().params; if (p.s) LQ.s = p.s; if (p.q != null) LQ.q = p.q;
@@ -796,10 +827,10 @@
       NAVC.pending = c.pending || 0; NAVC.review = c.review || 0;
       var rv = c.review || 0, pd = c.paid || 0; delete c.review; delete c.paid; all = 0; Object.keys(c).forEach(function (k) { all += c[k] });
       $(".hd p").textContent = "Jami " + num(all) + " ta e'lon";
-      $("#lt").innerHTML = [["review", "To'lovli · tekshirilmagan"], ["pending", "Moderatsiyada"], ["active", "Faol"], ["paid", "Pullik"], ["rejected", "Rad etilgan"], ["archived", "Arxiv"], ["all", "Hammasi"]].map(function (x) {
+      $("#lt").innerHTML = ordSort("listings", [["review", "To'lovli · tekshirilmagan"], ["pending", "Moderatsiyada"], ["active", "Faol"], ["paid", "Pullik"], ["rejected", "Rad etilgan"], ["archived", "Arxiv"], ["all", "Hammasi"]]).map(function (x) {
         var n = x[0] === "all" ? all : x[0] === "review" ? rv : x[0] === "paid" ? pd : c[x[0]] || 0;
-        return '<button type="button" class="tab' + (LQ.s === x[0] ? " on" : "") + '" data-ls="' + x[0] + '" aria-pressed="' + (LQ.s === x[0]) + '">' + x[1] + ' <span class="b ' + (x[0] === "review" && n ? "warn" : "mut") + '" style="height:22px">' + num(n) + "</span></button>";
-      }).join("");
+        return '<button type="button" class="tab' + (LQ.s === x[0] ? " on" : "") + '" data-ls="' + x[0] + '" data-oid="' + x[0] + '" aria-pressed="' + (LQ.s === x[0]) + '">' + x[1] + ' <span class="b ' + (x[0] === "review" && n ? "warn" : "mut") + '" style="height:22px">' + num(n) + "</span></button>";
+      }).join("") + ordBtn("listings", "tab");
       var cs = $("#lcity"); if (cs.options.length <= 1) (r.cities || []).sort().forEach(function (x) { var o = document.createElement("option"); o.textContent = x; o.value = x; if (x === LQ.city) o.selected = true; cs.appendChild(o) });
       var rows = r.rows || [];
       LROWS = {}; rows.forEach(function (l) { LROWS[l.id] = l });

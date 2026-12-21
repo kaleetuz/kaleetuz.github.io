@@ -394,10 +394,19 @@ body.dwon{overflow:hidden}
 .pgrp.off .pgi{background:var(--bg3);color:var(--tx2)}.pgrp.off .tw{opacity:.5}
 .pgoff{display:flex;gap:10px;align-items:flex-start;margin:0 20px 14px;padding:12px 14px;border-radius:12px;background:var(--warn2);color:var(--warn);font-size:13px;line-height:1.4}.pgoff svg{flex:none;margin-top:1px}.pgoff b{font-weight:600}
 .sw:disabled{opacity:.5;cursor:default}
+/* filtr tugmalari tartibini o'zgartirish */
+.ordb{color:var(--tx2)}.chip.ordb{padding:0 12px}.tab.ordb{padding:0 6px;border-bottom-color:transparent!important}
+.ordb.on{background:var(--tx);color:var(--card)!important;border-radius:20px;padding:0 14px}.tab.ordb.on{min-height:34px;align-self:center;padding:0 10px}
+.ordm [data-oid]{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;outline:1.5px dashed var(--ln);outline-offset:-3px;animation:ordw .25s ease-in-out infinite alternate}
+.ordm [data-oid]:nth-child(2n){animation-delay:.12s}
+.ordm [data-oid].drag{cursor:grabbing;opacity:.75;transform:scale(1.06);animation:none;outline-color:var(--acc,#0a84ff)}
+@keyframes ordw{from{transform:rotate(-1.2deg)}to{transform:rotate(1.2deg)}}
+@media (prefers-reduced-motion:reduce){.ordm [data-oid]{animation:none}}
+@media (min-width:821px){#uf{flex-wrap:wrap;overflow:visible}#lt{gap:14px}}
 </style>
 </head>
 <body>
 <div id="root"><div class="loading">Yuklanmoqda…</div></div>
-<script src="app.js?v=20261222b"></script>
+<script src="app.js?v=20261222d"></script>
 </body>
 </html>
