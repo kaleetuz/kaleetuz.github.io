@@ -345,68 +345,70 @@
     var on = s.online_registered + s.online_guests, d = new Date(s.now);
     var dn = ["Yakshanba", "Dushanba", "Seshanba", "Chorshanba", "Payshanba", "Juma", "Shanba"][d.getDay()];
     var ls = s.listings_by_status || {}, tracking = !!s.tracking_since;
+    var up = function (v) { return +v ? '<span class="stup">+' + num(v) + " / 7 kun</span>" : "—" };
+    var cell = function (l, v, sub) { return '<div><span class="stk">' + l + '</span><span class="stv">' + v + "</span>" + (sub ? '<span class="sts">' + sub + "</span>" : "") + "</div>" };
+    var tbl = function (title, rows) {
+      return '<section class="card stc"><h2>' + title + '</h2><table class="stt"><tbody>' + rows.map(function (r) {
+        return "<tr><td>" + (r[3] ? '<a href="' + r[3] + '">' + r[0] + "</a>" : r[0]) + '</td><td class="v">' + r[1] + '</td><td class="c">' + (r[2] == null ? "—" : r[2]) + "</td></tr>";
+      }).join("") + "</tbody></table></section>";
+    };
+    var dist = function (title, obj, names, total, empty) {
+      var ks = Object.keys(obj || {}).sort(function (a, b) { return obj[b] - obj[a] }), mx = ks.length ? obj[ks[0]] : 1;
+      return '<section class="card stc"><h2>' + title + "</h2>" + (ks.length && total ? '<table class="stt std"><tbody>' + ks.map(function (k) {
+        return "<tr><td>" + esc(names[k] || k) + '</td><td class="b"><div class="stb"><span style="width:' + (obj[k] / mx * 100) + '%"></span></div></td><td class="v">' + num(obj[k]) + '</td><td class="p">' + pct(obj[k], total) + "%</td></tr>";
+      }).join("") + "</tbody></table>" : empty) + "</section>";
+    };
+    var noTrack = '<p class="mut" style="margin:0;font-size:14px">Ilova faollik signalini yuboradigan versiya chiqqach shu yerda paydo bo\'ladi.</p>';
     var h = header("Statistika", esc(dn + ", " + dt(s.now)) + " holatiga · har 30 soniyada yangilanadi");
 
-    h += '<section class="kpis" aria-label="Asosiy ko\'rsatkichlar">' +
-      kpi("Ro'yxatdan o'tganlar", num(s.users_total), '<span class="s up">+' + num(s.users_7d) + " so'nggi 7 kunda</span>") +
-      '<div class="kpi"><span class="l"><span class="dot pulse"></span>Hozir onlayn</span><span class="v">' + num(on) + "</span>" +
-      (tracking ? '<div class="split2"><span style="width:' + pct(s.online_registered, on) + '%;background:var(--tx)"></span><span style="width:' + pct(s.online_guests, on) + '%;background:var(--acc)"></span></div>' +
-        '<span class="s"><b style="color:var(--tx)">' + num(s.online_registered) + "</b> ro'yxatdan o'tgan · <b style=\"color:var(--tx)\">" + num(s.online_guests) + "</b> mehmon</span>"
-        : '<span class="s">Ilovaning yangi versiyasi chiqqach hisoblana boshlaydi</span>') + "</div>" +
-      kpi("Jami e'lonlar", num(s.listings_total), '<span class="s up">+' + num(s.listings_7d) + " so'nggi 7 kunda</span>") +
-      kpi("Moderatsiya kutmoqda", '<span style="color:var(--acct)">' + num(ls.pending || 0) + "</span>", '<a class="link" href="#/listings?s=pending" style="font-size:13px">Ko\'rib chiqish →</a>') +
-      "</section>";
+    /* Bugun */
+    h += '<h2 class="stl">Bugun</h2><section class="card sttd" aria-label="Bugungi ko\'rsatkichlar">' +
+      cell("Bugun ro'yxatdan o'tdi", num(s.users_today)) + cell("Bugun e'lon joylandi", num(s.listings_today)) +
+      cell('<span class="dot pulse stdot"></span>Hozir onlayn', tracking ? num(on) : "—",
+        tracking ? "<b>" + num(s.online_registered) + "</b> a'zo · <b>" + num(s.online_guests) + "</b> mehmon" : "Yangi versiyadan hisoblanadi") +
+      cell("Moderatsiya kutmoqda", num(ls.pending || 0), '<a class="sky" href="#/listings?s=pending">Ko\'rib chiqish →</a>') +
+      cell("Yangi shikoyatlar", num(s.reports_new), '<a class="sky" href="#/reports">Ochish →</a>') + "</section>";
 
-    h += '<section class="minis" aria-label="Qo\'shimcha ko\'rsatkichlar">' +
-      mini("Bugun ro'yxatdan o'tgan", num(s.users_today)) + mini("Bugungi e'lonlar", num(s.listings_today)) +
-      mini("Kunlik faol (DAU)", tracking ? num(s.dau) : "—") + mini("Oylik faol (MAU)", tracking ? num(s.mau) : "—") +
-      mini("Yangi shikoyatlar", num(s.reports_new)) + mini("Bloklanganlar", num(s.users_blocked)) +
-      (sold ? mini("Ilova orqali sotildi", num(sold.sold) + (sold.sold_7d ? ' <small style="color:var(--ok);font-size:12px">+' + num(sold.sold_7d) + " 7 kunda</small>" : "")) +
-        mini("Ijaraga berildi", num(sold.rented) + (sold.rented_7d ? ' <small style="color:var(--ok);font-size:12px">+' + num(sold.rented_7d) + " 7 kunda</small>" : "")) +
-        /* egasining javobi: xaridor/ijarachi Kaleet orqali topildimi (app_update_23) */
-        (sold.via_kaleet != null ? mini("Kaleet orqali topildi", num(sold.via_kaleet) + ((+sold.via_kaleet + +sold.via_other) ? ' <small style="color:var(--tx2);font-size:12px">' + Math.round(100 * sold.via_kaleet / (+sold.via_kaleet + +sold.via_other)) + "% javob berganlardan</small>" : "")) +
-          mini("Boshqa joydan topildi", num(sold.via_other)) : "") : "") + "</section>";
+    /* Asosiy ko'rsatkichlar */
+    var via = sold && sold.via_kaleet != null, vt = via ? (+sold.via_kaleet + +sold.via_other) : 0;
+    h += '<h2 class="stl">Asosiy ko\'rsatkichlar</h2><div class="st3">' +
+      tbl("Foydalanuvchilar", [["Jami ro'yxatdan o'tgan", num(s.users_total), up(s.users_7d)], ["Kunlik faol (DAU)", tracking ? num(s.dau) : "—"],
+        ["Oylik faol (MAU)", tracking ? num(s.mau) : "—"], ["Bloklangan", num(s.users_blocked)]]) +
+      tbl("E'lonlar", [["Jami", num(s.listings_total), up(s.listings_7d)], ["Faol", num(ls.active || 0), null, "#/listings?s=active"],
+        ["Rad etilgan", num(ls.rejected || 0), null, "#/listings?s=rejected"], ["Arxivda", num(ls.archived || 0), null, "#/listings?s=archived"]]) +
+      (sold ? tbl("Natijalar", [["Sotildi", num(sold.sold), up(sold.sold_7d)], ["Ijaraga berildi", num(sold.rented), up(sold.rented_7d)]].concat(via ? [
+        ["Kaleet orqali topildi", num(sold.via_kaleet), vt ? '<span class="stup">' + Math.round(100 * sold.via_kaleet / vt) + "%</span>" : null], ["Boshqa joydan", num(sold.via_other)]] : []))
+        : '<section class="card stc"><h2>Natijalar</h2><p class="mut" style="margin:0;font-size:14px">Ma\'lumot hozircha yo\'q</p></section>') + "</div>";
 
+    /* Dinamika */
     var mx = 1; days.forEach(function (x) { mx = Math.max(mx, x.users, x.listings) });
-    var every = days.length > 31 ? 7 : days.length > 14 ? 3 : 1;
-    var chart = '<div class="chart" role="img" aria-label="So\'nggi ' + days.length + ' kun dinamikasi">' + days.map(function (x) {
-      var t = x.day.slice(8, 10) + "." + x.day.slice(5, 7) + ": " + x.users + " ta ro'yxat, " + x.listings + " ta e'lon";
-      return '<div class="d" title="' + esc(t) + '"><span style="height:' + (x.users / mx * 100) + '%;background:var(--tx)"></span><span style="height:' + (x.listings / mx * 100) + '%;background:var(--acc)"></span></div>';
-    }).join("") + '</div><div class="xl" aria-hidden="true">' + days.map(function (x, i) {
-      return "<span>" + ((days.length - 1 - i) % every === 0 ? esc(x.day.slice(8, 10)) : "") + "</span>";
-    }).join("") + "</div>";
-    var tu = 0, tl = 0; days.forEach(function (x) { tu += x.users; tl += x.listings });
-
-    var plat = s.devices_by_platform || {}, pt = 0; Object.keys(plat).forEach(function (k) { pt += plat[k] });
-    var lang = s.devices_by_lang || {}, lt = 0; Object.keys(lang).forEach(function (k) { lt += lang[k] });
-    var noTrack = '<p class="mut" style="margin:0;font-size:14px">Ilova faollik signalini yuboradigan versiya chiqqach shu yerda paydo bo\'ladi.</p>';
-
-    h += '<div class="split"><section class="card"><div class="ch"><div><h2>Dinamika</h2><span>' + num(tu) + " ta ro'yxatdan o'tish · " + num(tl) + " ta yangi e'lon</span></div>" +
+    var every = days.length > 31 ? 7 : days.length > 14 ? 3 : 1, tu = 0, tl = 0;
+    days.forEach(function (x) { tu += x.users; tl += x.listings });
+    h += '<section class="card"><div class="ch"><div><h2>Dinamika</h2><span>' + num(tu) + " ta ro'yxatdan o'tish · " + num(tl) + " ta yangi e'lon</span></div>" +
       '<div class="seg" role="group" aria-label="Davr">' + [7, 14, 30, 90].map(function (p) {
         return '<button type="button" data-per="' + p + '" class="' + (PER === p ? "on" : "") + '" aria-pressed="' + (PER === p) + '">' + p + " kun</button>";
       }).join("") + "</div></div>" +
-      '<div class="lg"><span><i style="background:var(--tx)"></i>Ro\'yxatdan o\'tganlar</span><span><i style="background:var(--acc)"></i>Yangi e\'lonlar</span></div>' + chart + "</section>" +
-      '<div class="col"><section class="card"><h2>Platformalar</h2>' + (pt ? bars(plat, PLAT, pt) + '<span class="mut" style="font-size:13px">So\'nggi 30 kunda faol qurilmalar</span>' : noTrack) + "</section>" +
-      '<section class="card"><h2>Interfeys tili</h2>' + (lt ? bars(lang, LANGN, lt) : noTrack) + "</section></div></div>";
+      '<div class="lg"><span><i style="background:var(--tx)"></i>Ro\'yxatdan o\'tganlar</span><span><i style="background:var(--ks)"></i>Yangi e\'lonlar</span></div>' +
+      '<div class="chart" role="img" aria-label="So\'nggi ' + days.length + ' kun dinamikasi">' + days.map(function (x) {
+        var t = x.day.slice(8, 10) + "." + x.day.slice(5, 7) + ": " + x.users + " ta ro'yxat, " + x.listings + " ta e'lon";
+        return '<div class="d" title="' + esc(t) + '"><span style="height:' + (x.users / mx * 100) + '%;background:var(--tx)"></span><span style="height:' + (x.listings / mx * 100) + '%;background:var(--ks)"></span></div>';
+      }).join("") + '</div><div class="xl" aria-hidden="true">' + days.map(function (x, i) {
+        return "<span>" + ((days.length - 1 - i) % every === 0 ? esc(x.day.slice(8, 10)) : "") + "</span>";
+      }).join("") + "</div></section>";
 
-    var cat = s.listings_by_category || {}, ct = s.listings_total || 0, roles = s.users_by_role || {};
-    h += '<div class="grid3"><section class="card"><h2>E\'lonlar holati</h2>' +
-      '<div class="split2" style="height:12px;border-radius:6px;gap:2px">' + ["active", "pending", "rejected", "archived"].map(function (k) {
-        return ls[k] ? '<span style="width:' + (ls[k] / Math.max(ct, 1) * 100) + "%;background:var(--" + { active: "ok", pending: "warn", rejected: "bad", archived: "tx2" }[k] + ')"></span>' : "";
-      }).join("") + "</div>" +
-      ["active", "pending", "rejected", "archived"].map(function (k) {
-        return '<a href="#/listings?s=' + k + '" style="display:flex;align-items:center;gap:10px;font-size:14px;min-height:32px;text-decoration:none"><span class="dot" style="width:10px;height:10px;border-radius:5px;background:var(--' +
-          { active: "ok", pending: "warn", rejected: "bad", archived: "tx2" }[k] + ')"></span><span style="flex:1">' + LST[k][0] + "</span><b>" + num(ls[k] || 0) + "</b></a>";
-      }).join("") + "</section>" +
-      '<section class="card"><h2>Mulk turlari</h2>' + (ct ? bars(cat, {}, ct) : '<p class="mut" style="margin:0">E\'lonlar hali yo\'q</p>') + "</section>" +
-      '<section class="card"><h2>Foydalanuvchi turlari</h2>' + (s.users_total ? bars(roles, ROLE, s.users_total) : '<p class="mut" style="margin:0">Foydalanuvchilar hali yo\'q</p>') + "</section></div>";
-
-    var cities = s.listings_by_city || [], top = cities.slice(0, 8), rest = 0, cmax = top.length ? top[0].n : 1;
+    /* Taqsimot */
+    var plat = s.devices_by_platform || {}, pt = 0; Object.keys(plat).forEach(function (k) { pt += plat[k] });
+    var lang = s.devices_by_lang || {}, lt = 0; Object.keys(lang).forEach(function (k) { lt += lang[k] });
+    var ct = s.listings_total || 0, cities = s.listings_by_city || [], cobj = {}, rest = 0;
+    cities.slice(0, 8).forEach(function (c) { cobj[c.city] = c.n });
     cities.slice(8).forEach(function (c) { rest += c.n });
-    h += '<section class="card"><h2>Hududlar bo\'yicha e\'lonlar</h2>' + (top.length ? top.map(function (c, i) {
-      return '<div class="reg"><span>' + esc(c.city) + '</span><div class="bar"><span style="width:' + (c.n / cmax * 100) + "%;background:" + (i ? "var(--tx)" : "var(--acc)") + '"></span></div><b>' + num(c.n) + "</b></div>";
-    }).join("") + (rest ? '<div class="reg"><span>Boshqalar</span><div class="bar"><span style="width:' + Math.min(100, rest / cmax * 100) + '%"></span></div><b>' + num(rest) + "</b></div>" : "")
-      : '<p class="mut" style="margin:0">E\'lonlar hali yo\'q</p>') + "</section>";
+    var noL = '<p class="mut" style="margin:0;font-size:14px">E\'lonlar hali yo\'q</p>';
+    var cityT = dist("Hududlar", cobj, {}, ct, noL);
+    if (rest && cities.length) cityT = cityT.replace("</tbody>", '<tr><td>Boshqalar</td><td class="b"><div class="stb"><span style="width:' + Math.min(100, rest / cities[0].n * 100) + '%"></span></div></td><td class="v">' + num(rest) + '</td><td class="p">' + pct(rest, ct) + "%</td></tr></tbody>");
+    h += '<h2 class="stl">Taqsimot</h2><div class="st3">' +
+      dist("Foydalanuvchi turlari", s.users_by_role, ROLE, s.users_total, '<p class="mut" style="margin:0;font-size:14px">Foydalanuvchilar hali yo\'q</p>') +
+      dist("Platformalar", plat, PLAT, pt, noTrack) + dist("Interfeys tili", lang, LANGN, lt, noTrack) + "</div>" +
+      '<div class="st2">' + dist("Mulk turlari", s.listings_by_category, {}, ct, noL) + cityT + "</div>";
     return h;
   }
   function kpi(l, v, s) { return '<div class="kpi"><span class="l">' + l + '</span><span class="v">' + v + "</span>" + s + "</div>" }

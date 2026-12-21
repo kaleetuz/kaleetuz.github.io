@@ -478,10 +478,44 @@ body:has(.lg2){background:var(--card)}
  .me .ib.ghost{color:var(--tx)}
 }
 .renb{width:36px;height:36px;margin-left:2px;flex:none}
+
+/* statistika (55c) — Kaleet 1.3 aksentlari: yashil va havo rang */
+:root{--kg:#34c759;--kg2:rgba(52,199,89,.15);--kgt:#1f8a46;--ks:#0EA5E9;--kst:#0878b8}
+:root[data-theme=dark]{--kg:#30d158;--kg2:rgba(48,209,88,.16);--kgt:#30d158;--ks:#5ac8fa;--kst:#5ac8fa}
+.stl{margin:6px 0 -8px;font-size:13px;font-weight:600;color:var(--tx2);letter-spacing:.06em;text-transform:uppercase}
+.sttd{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;padding:22px 4px}
+.sttd>div{padding:0 18px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.sttd>div+div{border-left:1px solid var(--ln)}
+.stk{font-size:13px;color:var(--tx2);font-weight:500;display:flex;align-items:center;gap:6px}
+.stv{font-size:36px;font-weight:600;letter-spacing:-.02em;line-height:1.1}
+.sts{font-size:13px;color:var(--tx2)}.sts b{color:var(--tx);font-weight:600}
+.stdot{background:var(--kg)}
+.sky{color:var(--kst);text-decoration:none;font-weight:600}.sky:hover{text-decoration:underline}
+.st3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.st2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.stc{gap:8px}.stc h2{font-size:17px;font-weight:600}
+.stt{width:100%;border-collapse:collapse}
+.stt td{padding:11px 0;border-top:1px solid var(--ln);font-size:14px}
+.stt td a{color:inherit;text-decoration:none}.stt td a:hover{color:var(--kst)}
+.stt td.v{text-align:right;font-size:15px;font-weight:600;white-space:nowrap}
+.stt td.c{text-align:right;width:110px;padding-left:12px;font-size:13px;color:var(--tx2);white-space:nowrap}
+.stup{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:11px;background:var(--kg2);color:var(--kgt);font-size:12px;font-weight:600}
+.std td{padding:9px 0}.std td:first-child{padding-right:12px;white-space:nowrap}
+.std td.b{width:45%}.std td.v{width:60px;font-size:14px}.std td.p{width:48px;text-align:right;font-size:13px;color:var(--tx2)}
+.stb{height:6px;border-radius:3px;background:var(--page)}.stb span{display:block;height:6px;border-radius:3px;background:var(--tx)}
+@media (max-width:1100px){.st3{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:820px){
+ .st2{grid-template-columns:minmax(0,1fr)}
+ .sttd{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:18px;padding:18px 0}
+ .sttd>div{padding:0 16px}.sttd>div+div{border-left:0}.sttd>div:nth-child(even){border-left:1px solid var(--ln)}
+ .sttd>div:last-child{grid-column:1/-1}
+ .stv{font-size:30px}
+ .std td.b{width:35%}
+}
 </style>
 </head>
 <body>
 <div id="root"><div class="loading">Yuklanmoqda…</div></div>
-<script src="app.js?v=20261222k"></script>
+<script src="app.js?v=20261222l"></script>
 </body>
 </html>
