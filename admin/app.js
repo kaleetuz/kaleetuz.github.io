@@ -942,7 +942,7 @@
       '<div class="dshd"><span class="no">№ ' + id + "</span>" + badge(LST, l.status) + (o && o.role === "owner" ? '<span class="b mut">Egasidan</span>' : o && o.role === "realtor" ? '<span class="b mut">Rieltor</span>' : "") +
       '<span style="flex:1"></span><button class="ib" type="button" data-dwx="1" aria-label="Yopish">' + ic("x", 20) + "</button></div>" +
       '<div class="dacts">' + kActs(l, true) + (o ? '<button class="btn acc" type="button" data-promo="' + esc(o.id) + '" data-l="' + id + '">' + ic("ads", 18) + "Reklama berish</button>" : "") +
-      (l.owner_id ? '<button class="btn bad" type="button" data-del="' + id + '" data-paid="' + (l.paid_at ? 1 : 0) + '">' + ic("trash", 18) + "O'chirish</button>" : "") + "</div>" +
+      '<button class="btn bad" type="button" data-del="' + id + '" data-paid="' + (l.paid_at ? 1 : 0) + '" data-own="' + (l.owner_id ? 1 : 0) + '">' + ic("trash", 18) + "O'chirish</button></div>" +
       (l.moderation_note ? '<div class="dbox"><h4>Moderator izohi</h4><p>' + esc(l.moderation_note) + "</p></div>" : "") +
       (o ? '<div class="dbox"><h4>E\'lon egasi</h4><a class="downer" href="#/user/' + esc(o.id) + '">' + av("ua", o.id, o.name) + "<span><b>" + esc(o.name || "—") + "</b><small>" + esc((ROLEN[o.role] || "Turi belgilanmagan") + (o.listings != null ? " · " + o.listings + " ta e'lon" : "") + (o.created_at ? " · " + dOnly(o.created_at) + " dan" : "")) + "</small></span>" + ic("right", 18) + "</a>" +
         '<div class="dkv">' + kv("Turi", esc(ROLEN[o.role] || "belgilanmagan") + ' <button type="button" class="link" data-role="' + esc(o.role || "") + '" data-ruid="' + esc(o.id) + '" style="border:0;background:none;cursor:pointer;font:inherit;font-weight:500">o\'zgartirish</button>') + kv("Telefon", esc(kPhone({ owner_phone: o.phone }) || "—")) + (o.warnings != null ? kv("Ogohlantirish", o.warnings ? num(o.warnings) : "yo'q") + kv("Unga shikoyatlar", num(o.reports)) : "") + "</div></div>" : "") +
@@ -977,7 +977,7 @@
     if (!paid && (l.status === "active" || l.status === "pending")) a += '<button class="btn bad" type="button" data-mod="rejected" data-id="' + l.id + '">Rad etish</button>';
     if (l.status === "pending" || l.status === "rejected") a += '<button class="btn pri" type="button" data-mod="active" data-id="' + l.id + '">' + (l.status === "pending" ? "Tasdiqlash" : "Qayta faollashtirish") + "</button>";
     if (l.status === "active" && !paid) a += '<button class="btn soft" type="button" data-mod="archived" data-id="' + l.id + '">Arxivlash</button>';
-    if (l.owner_id) a += '<button class="btn bad" type="button" data-del="' + l.id + '" data-paid="' + (paid ? 1 : 0) + '">' + ic("trash", 18) + "O'chirish</button>";
+    a += '<button class="btn bad" type="button" data-del="' + l.id + '" data-paid="' + (paid ? 1 : 0) + '" data-own="' + (l.owner_id ? 1 : 0) + '">' + ic("trash", 18) + "O'chirish</button>";
     return '<article class="lc"><div class="ph">' + (l.image ? '<img src="' + esc(l.image) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : ic("photo", 40)) +
       '<span class="b acc">' + esc(l.category) + "</span>" + (l.photos ? '<span class="n">' + num(l.photos) + " rasm</span>" : "") + "</div>" +
       '<div class="bd"><div class="row" style="justify-content:space-between;gap:8px"><span class="mut" style="font-size:13px">№ ' + l.id + "</span><span class=\"row\" style=\"gap:6px\">" + (l.deal === "rent" ? '<span class="b acc">Ijara</span>' : "") + (l.closed_reason ? '<span class="b ok">' + (l.closed_reason === "rented" ? "Ijaraga berildi" : "Sotildi") + "</span>" : "") + (l.edited_at && (l.status === "pending" || l.review_needed) ? '<span class="b acc">Tahrirlangan</span>' : "") + (l.review_needed && !l.edited_at ? '<span class="b warn">To\'lov bilan faollashgan</span>' : paid && !l.review_needed ? '<span class="b acc">Pullik</span>' : "") + badge(LST, l.status) + "</span></div>" +
@@ -1762,13 +1762,14 @@
     if (d.rs) { RQ.s = d.rs; loadReports(); return }
     if (d.rev) { rpc("admin_listing_reviewed", { p_id: +d.rev }).then(function () { toast("Belgilandi: ko'rib chiqildi."); closeListing(); loadListings() }).catch(showErr); return }
     if (d.del) {
-      ask({ title: "E'lonni o'chirish", text: "E'lon butunlay o'chiriladi. Egasiga sabab bilan xabar boradi." + (d.paid === "1" ? " Bu pullik e'lon — to'langan summa qaytarilmaydi." : ""),
-            input: "Sabab (egasiga ko'rinadi)", ph: "Masalan: soxta rasmlar, noto'g'ri narx, takroriy e'lon", required: true, ok: "O'chirish", danger: true }).then(function (v) {
+      var own = d.own !== "0";
+      ask({ title: "E'lonni o'chirish", text: "E'lon butunlay o'chiriladi. " + (own ? "Egasiga sabab bilan xabar boradi." : "E'lonning egasi yo'q — xabar hech kimga bormaydi.") + (d.paid === "1" ? " Bu pullik e'lon — to'langan summa qaytarilmaydi." : ""),
+            input: own ? "Sabab (egasiga ko'rinadi)" : "Sabab (faqat admin tarixida)", ph: "Masalan: soxta rasmlar, noto'g'ri narx, takroriy e'lon", required: true, ok: "O'chirish", danger: true }).then(function (v) {
         if (v) rpc("admin_delete_listing", { p_id: +d.del, p_reason: v }).then(function (r) {
           /* e'lon rasmlari va kichik nusxalari Storage'dan ham o'chiriladi (supabase/app_update_17.sql) */
           var ps = r && Array.isArray(r.paths) ? r.paths : [];
           var rm = ps.length ? token().then(function (tk) { return req("/storage/v1/object/listing-photos", { method: "DELETE", token: tk, body: { prefixes: ps } }) }).catch(function () {}) : Promise.resolve();
-          return rm.then(function () { toast("E'lon o'chirildi, egasiga xabar yuborildi."); closeListing(); loadListings() });
+          return rm.then(function () { toast(own ? "E'lon o'chirildi, egasiga xabar yuborildi." : "E'lon o'chirildi."); closeListing(); loadListings() });
         }).catch(showErr);
       });
       return;
