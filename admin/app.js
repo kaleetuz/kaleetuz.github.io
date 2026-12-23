@@ -1025,7 +1025,7 @@
      (reklamadan va o'zi kelganlar birga) — "1 ta foydalanuvchi narxi" shuning uchun taxminiy. */
   var ADP = load("kaleet.admin.adper") || "30", ADR = load("kaleet.admin.adrange") || null;
   var ADSET = null, ADCACHE = {}, ADBUD = null, ADL = null;
-  var ADCH = load("kaleet.admin.adch") === "tg" ? "tg" : "meta", ADRATE = 0, TGSINCE = null, TGL = 0, TGC = null;
+  var ADCH = load("kaleet.admin.adch") === "tg" ? "tg" : "meta", ADRATE = 0, TGSINCE = null, TGL = 0, TGC = null, TGT = null, TGMKT = 0;
   var ADST = { ACTIVE: ["Faol", "ok"], PAUSED: ["To'xtatilgan", "mut"], CAMPAIGN_PAUSED: ["To'xtatilgan", "mut"], ADSET_PAUSED: ["To'xtatilgan", "mut"],
     PENDING_REVIEW: ["Ko'rib chiqilmoqda", "warn"], IN_PROCESS: ["Ko'rib chiqilmoqda", "warn"], WITH_ISSUES: ["Muammo bor", "bad"], DISAPPROVED: ["Rad etilgan", "bad"],
     DELETED: ["O'chirilgan", "mut"], ARCHIVED: ["Arxivda", "mut"] };
@@ -1217,14 +1217,69 @@
     var g = adRange(), my = ++TGL, known = !!TGSINCE;
     if (ADP === "max" || !g.s) g.s = TGSINCE || addD(g.u, -89);
     Promise.all([rpc("admin_ads_data", { p_since: g.s, p_until: g.u }), rpc("admin_tg_camps").catch(function () { return null }),
-      adsFn({ since: g.s, until: g.u }, "tg-ads")]).then(function (r) {
-      var db = r[0]; TGC = r[1];
+      adsFn({ since: g.s, until: g.u }, "tg-ads"), rpc("admin_tg_topups").catch(function () { return null })]).then(function (r) {
+      var db = r[0]; TGC = r[1]; TGT = r[3];
+      if (r[2] && r[2].rate && +r[2].rate.usd > 0) TGMKT = +r[2].rate.usd;
       if (my !== TGL || route().name !== "ads" || ADCH !== "tg") return;
       if (db && db.tg_since !== undefined) TGSINCE = db.tg_since;
       if (ADP === "max" && !known && db && db.tg_since) { tgLoad(); return }
       tgDraw(db || {}, { s: db && db.since || g.s, u: db && db.until || g.u }, r[2] || {});
     }).catch(function (e) { if (route().name === "ads") $("#adb").innerHTML = '<div class="card empty">' + esc(errText(e)) + "</div>" });
   }
+  /* ---------- Hisobni to'ldirishlar: 1 Gram haqiqatda necha pulga tushgani va komissiya ---------- */
+  function tgTopStats() {
+    if (!TGT || !TGT.length) return null;
+    var g = 0, p = 0, mv = 0, mg = 0;
+    TGT.forEach(function (x) {
+      g += +x.gram; p += +x.paid_usd;
+      var m = +x.market_usd || TGMKT;                     /* o'sha paytdagi bozor kursi, bo'lmasa hozirgisi */
+      if (m) { mv += +x.gram * m; mg += +x.gram }
+    });
+    var unit = g ? p / g : 0, pm = mg ? p * (mg / g) : 0;   /* bozor qiymati ma'lum bo'lgan qism */
+    return { gram: g, usd: p, unit: unit, mkt: mv, fee: mg ? pm - mv : null, pct: mg && mv ? (pm - mv) / mv * 100 : null };
+  }
+  function tgTopCard() {
+    if (TGT === null) return '<section class="card adbud" style="margin-bottom:16px"><h2>Hisobni to\'ldirishlar</h2><p class="mut" style="margin:0;font-size:14px">Komissiyani hisoblash uchun Supabase → SQL Editor\'da <b>app_update_41.sql</b> ni ishga tushiring.</p></section>';
+    var s = tgTopStats(), rt = adRate(null) || ADRATE;
+    var gr = function (v) { return (+v || 0).toLocaleString("en-US", { maximumFractionDigits: 2 }) + " Gram" };
+    var h = '<section class="card adbud" style="margin-bottom:16px"><div class="ch"><div><h2>Hisobni to\'ldirishlar</h2><span>Kartadan haqiqatda yechilgan summa — sarf shu narx bo\'yicha hisoblanadi</span></div>' +
+      '<button class="btn pri" type="button" data-tgx="top">' + ic("plus", 18) + "To'ldirish qo'shish</button></div>";
+    if (!s) return h + '<p class="mut" style="margin:0;font-size:14px">Hali yozuv yo\'q. Har safar hisobni to\'ldirganingizda olingan Gram va kartadan yechilgan summani kiriting.</p></section>';
+    h += '<div class="minis" style="padding:0;background:transparent">' +
+      mini("Jami olingan", gr(s.gram)) + mini("Kartadan yechilgan", usd(s.usd) + (rt ? '<small class="mut" style="display:block;font-size:13px;font-weight:500">≈ ' + som(Math.round(s.usd * rt)) + "</small>" : "")) +
+      mini("1 Gram sizga", usd(s.unit) + (TGMKT ? '<small class="mut" style="display:block;font-size:13px;font-weight:500">bozorda ' + usd(TGMKT) + "</small>" : "")) +
+      mini("Komissiya", s.fee == null ? "—" : s.fee <= 0 ? "$0" : '<span style="color:var(--bad);font-size:inherit;font-weight:inherit">' + usd(s.fee) + "</span>" + (s.pct != null ? '<small class="mut" style="display:block;font-size:13px;font-weight:500">' + pcs(s.pct, 1) + "% ustama</small>" : "")) + "</div>";
+    h += '<div class="adtx">' + TGT.map(function (x) {
+      var u = +x.paid_usd / +x.gram, m = +x.market_usd || TGMKT, fp = m ? (u - m) / m * 100 : null;
+      return '<div class="li"><span style="min-width:0"><b>' + gr(x.gram) + " · " + (x.cur === "uzs" ? som(Math.round(+x.paid)) : usd(+x.paid)) + "</b>" +
+        '<small class="mut" style="display:block;font-size:13px">' + dmy(x.day) + " · 1 Gram = " + usd(u) + (fp != null ? " · ustama " + pcs(fp, 1) + "%" + (x.market_usd ? "" : " (hozirgi kurs bo'yicha)") : "") +
+        (x.note ? " · " + esc(x.note) : "") + "</small></span>" +
+        '<button class="ib ghost" type="button" data-tgtd="' + x.id + '" aria-label="O\'chirish" title="O\'chirish">' + ic("trash", 18) + "</button></div>";
+    }).join("") + "</div></section>";
+    return h;
+  }
+  function tgTopOpen() {
+    var t = ymd(new Date()), rt = adRate(null) || ADRATE, d = document.createElement("div"); d.className = "dlg";
+    d.innerHTML = '<form class="in" role="dialog" aria-modal="true" aria-labelledby="tt-t" novalidate><h2 id="tt-t">Hisobni to\'ldirish</h2>' +
+      '<label class="field">Sana<input name="d" type="date" value="' + t + '" max="' + t + '"></label>' +
+      '<label class="field">Hisobga tushgan Gram<input data-af name="g" type="number" inputmode="decimal" min="0.0001" step="0.0001" placeholder="Masalan: 13.80"></label>' +
+      '<div class="row" style="flex-wrap:nowrap;align-items:flex-end"><label class="field" style="flex:1">Kartadan yechilgan summa<input name="p" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="Masalan: 12.38"></label>' +
+      '<label class="field" style="flex:none"><span class="sr">Valyuta</span><select name="c"><option value="usd">$</option><option value="uzs">so\'m</option></select></label></div>' +
+      "<p style=\"margin-top:-8px\">Bank ilovasida yechilgan aniq summa — komissiyalar bilan birga." + (rt ? " So'mda yozsangiz, 1 $ = " + num(rt) + " so'm bo'yicha dollarga aylantiriladi." : "") + "</p>" +
+      '<label class="field">Izoh (ixtiyoriy)<input name="n" type="text" maxlength="120" placeholder="Masalan: Wallet, karta orqali"></label>' +
+      '<div class="err" role="alert" hidden></div>' +
+      '<div class="acts"><button class="btn soft" type="button" data-x="0">Bekor qilish</button><button class="btn pri" type="submit">Saqlash</button></div></form>';
+    tgDlg(d, function (f, er, done) {
+      var g = +f.g.value.trim().replace(",", "."), p = +f.p.value.trim().replace(",", "."), c = f.c.value;
+      if (!f.d.value) { er.hidden = false; er.textContent = "Sanani tanlang."; return }
+      if (!(g > 0)) { er.hidden = false; er.textContent = "Gram miqdorini to'g'ri kiriting."; f.g.focus(); return }
+      if (!(p > 0)) { er.hidden = false; er.textContent = "Yechilgan summani to'g'ri kiriting."; f.p.focus(); return }
+      if (c === "uzs" && !rt) { er.hidden = false; er.textContent = "Dollar kursi noma'lum — summani dollarda yozing."; return }
+      rpc("admin_tg_topup_add", { p_day: f.d.value, p_gram: g, p_paid: p, p_cur: c, p_uzs_rate: c === "uzs" ? rt : null, p_market_usd: TGMKT || null, p_note: f.n.value.trim() })
+        .then(function () { done(); toast("Saqlandi."); tgLoad() }).catch(function (e) { done(e) });
+    });
+  }
+
   /* Telegram Ads API: holat va reklama holatlari */
   var TGST = { active: ["Faol", "ok"], on_hold: ["To'xtab turibdi", "warn"], on_review: ["Tekshiruvda", "warn"], ready_for_review: ["Tekshiruvga tayyor", "mut"],
     declined: ["Rad etilgan", "bad"], stopped: ["To'xtatilgan", "mut"] };
@@ -1260,7 +1315,7 @@
     var mUsd = spU; spU += cEst;
     var spS = rt ? spU * rt : 0, org = Math.max(0, nu - mu - tu);
     var per = function (n) { return n && spU ? (rt ? som(Math.round(spS / n)) : "") + ' <span class="mut">· ' + usd(spU / n) + "</span>" : "—" };
-    var h = tgApiCard(api);
+    var h = tgApiCard(api) + tgTopCard();
     var hp = $(".hd p"); if (hp) hp.textContent = "Telegram Ads · sarf qo'lda kiritiladi";
     if (!db.tg_since) h += '<section class="card adbud"><div class="ch"><div><h2>Telegram Ads boshlangan kun</h2><span>Shu kundan keyin «Telegram» deb javob berib ro\'yxatdan o\'tganlar Telegram Ads\'dan kelgan deb hisoblanadi. Undan oldingilar — o\'zi kelganlar.</span></div>' +
       '<button class="btn pri" type="button" data-tgx="set">Kunni kiritish</button></div></section>';
@@ -1312,6 +1367,8 @@
     var cur = api.currency || "TON", ur = api.rate && +api.rate.usd || 0, rt = adRate(null) || ADRATE;
     var cn = cur === "TON" || cur === "GRAM" ? "Gram" : cur === "XTR" ? "⭐" : cur;   /* Toncoin endi Gram deb ataladi */
     var nat = function (v) { v = +v || 0; return (cur === "EUR" ? "€" : "") + v.toLocaleString("en-US", { maximumFractionDigits: cur === "XTR" ? 0 : 2 }) + (cur === "EUR" ? "" : " " + cn) };
+    var ts = cur === "TON" || cur === "GRAM" ? tgTopStats() : null;
+    if (ts && ts.unit) ur = ts.unit;        /* to'ldirishlar kiritilgan: sarf siz haqiqatda to'lagan narx bo'yicha */
     var money = function (v) { v = +v || 0; return ur ? usd(v * ur) : nat(v) };   /* asosiy ko'rinish: dollar; kurs bo'lmasa hisob valyutasi */
     var both = function (v) { return ur ? usd(v * ur) + ' <span class="mut">· ' + nat(v) + "</span>" : nat(v) };
     var days = db.days || [], ad = api.daily || [], byDay = {}, sp = 0, vw = 0, ck = 0, ac = 0;
@@ -1327,6 +1384,7 @@
     h += '<section class="card adbud" style="margin-bottom:16px"><div class="ch"><div><h2>Kabinet balansi</h2><span>' + esc(acc.title || "Telegram Ads") + " · ads.telegram.org</span></div>" +
       '<div class="row" style="gap:24px"><div><span class="mut" style="font-size:13px;display:block">Qolgan byudjet</span><b style="font-size:22px' + (acc.remaining_budget < (ur ? 5 / ur : 5) ? ";color:var(--bad)" : "") + '">' + both(acc.remaining_budget) + "</b></div>" +
       '<div><span class="mut" style="font-size:13px;display:block">Jami sarflangan</span><b style="font-size:22px">' + both(acc.spent_budget) + "</b></div></div></div></section>";
+    h += tgTopCard();
     h += '<section class="kpis k3" aria-label="Yangi foydalanuvchilar" style="margin-bottom:16px">' +
       kpi("Yangi foydalanuvchilar", num(nu), '<span class="s">davrda ro\'yxatdan o\'tganlar · test hisoblarsiz</span>') +
       kpi("O'zi kelganlar", num(org), '<span class="s">Meta Ads\'dan ' + num(mu) + " (alohida) · Telegram " + num(utg) + " · tanishlar " + num(ufr) + " · do'kon " + num(ust) + " · javobsiz " + num(unk) + "</span>") +
@@ -1364,7 +1422,8 @@
       '<a class="btn soft" href="https://ads.telegram.org/" target="_blank" rel="noopener">Kabinet</a></div>' + list + "</section></div>";
     h += '<p class="mut" style="font-size:13px;margin:16px 0 0">Sarf, ko\'rishlar va bosishlar Telegram Ads kabinetidan (kunlar UTC bo\'yicha, ya\'ni Toshkent vaqti 05:00 dan). ' +
       "Natija — «Qayerdan bildingiz?» savoliga <b>«Telegram»</b> deb javob berib, " + (db.tg_since ? "<b>" + dmy(db.tg_since) + "</b> dan" : "boshlangan kundan") + " keyin ro'yxatdan o'tganlar. " +
-      (ur ? "1 " + esc(cn) + " = " + usd(ur) + " (" + esc(api.rate.src || "") + ")" + (rt ? " · 1 $ = " + num(rt) + " so'm" : "") + " · " : "") +
+      (ts && ts.unit ? "1 " + esc(cn) + " = " + usd(ur) + " — to'ldirishlardagi haqiqiy narx (komissiya bilan)" + (TGMKT ? ", bozorda " + usd(TGMKT) : "") + (rt ? " · 1 $ = " + num(rt) + " so'm" : "") + " · "
+        : ur ? "1 " + esc(cn) + " = " + usd(ur) + " (" + esc(api.rate.src || "") + ", bozor kursi — komissiyasiz)" + (rt ? " · 1 $ = " + num(rt) + " so'm" : "") + " · " : "") +
       "Ma'lumot " + dt(api.ts) + " holatiga. Qo'lda kiritilgan kampaniya va sarflar API ulangandan keyin hisobga olinmaydi." +
       ((api.warn || []).length ? '<br><span style="color:var(--warn)">Ogohlantirish: ' + esc(api.warn[0]) + "</span>" : "") + "</p>";
     el.innerHTML = h;
@@ -1589,7 +1648,10 @@
     if (x) { if (x.dataset.adx === "set") adSetOpen(); else if (x.dataset.adx === "bill") billOpen() }
     var ch = e.target.closest("[data-adch]"), tx = e.target.closest("[data-tgx]"), td = e.target.closest("[data-tgdel]");
     if (ch) { if (ch.dataset.adch !== ADCH) { ADCH = ch.dataset.adch; save("kaleet.admin.adch", ADCH); adsPage() } return }
-    if (tx) { var k = tx.dataset.tgx; if (k === "set") tgSetOpen(); else if (k === "camp") tgCampOpen(); else if (k === "act") tgActOpen(); else tgAddOpen(); return }
+    if (tx) { var k = tx.dataset.tgx; if (k === "set") tgSetOpen(); else if (k === "camp") tgCampOpen(); else if (k === "act") tgActOpen(); else if (k === "top") tgTopOpen(); else tgAddOpen(); return }
+    var tt = e.target.closest("[data-tgtd]");
+    if (tt) { ask({ title: "Yozuvni o'chirish", text: "Bu to'ldirish hisobdan olib tashlanadi. Faqat xato kiritilgan bo'lsa o'chiring.", ok: "O'chirish", danger: true }).then(function (v) {
+      if (v) rpc("admin_tg_topup_del", { p_id: +tt.dataset.tgtd }).then(function () { toast("O'chirildi."); tgLoad() }).catch(showErr) }); return }
     var tc = e.target.closest("[data-tgc]");
     if (tc) {
       var cd = tc.dataset, cid = +cd.id;
