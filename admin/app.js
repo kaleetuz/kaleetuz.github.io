@@ -1041,9 +1041,9 @@
     a.forEach(function (x) { if (types.indexOf(x.action_type) >= 0) s += +x.value || 0 });
     return s;
   }
-  function adsFn(body) {
+  function adsFn(body, fn) {
     return token().then(function (t) {
-      return fetch(CFG.url + "/functions/v1/meta-ads", { method: "POST", headers: { apikey: CFG.key, Authorization: "Bearer " + t, "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+      return fetch(CFG.url + "/functions/v1/" + (fn || "meta-ads"), { method: "POST", headers: { apikey: CFG.key, Authorization: "Bearer " + t, "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
     }).then(function (r) {
       if (r.status === 404) return { error: "nofn" };
       return r.json().catch(function () { return { error: "HTTP " + r.status } });
@@ -1065,7 +1065,7 @@
     if (!ME || ME.role !== "developer") { location.hash = "#/"; return }
     var seg = [["today", "Bugun"], ["7", "7 kun"], ["30", "30 kun"], ["90", "90 kun"], ["max", "Maksimum"], ["custom", "Boshqa davr"]];
     var tg = ADCH === "tg";
-    root.innerHTML = shell("ads", header("Reklama", tg ? "Telegram Ads · sarf qo'lda kiritiladi" : "Meta Ads · Kaleet reklama hisobi",
+    root.innerHTML = shell("ads", header("Reklama", tg ? "Telegram Ads · Kaleet reklama hisobi" : "Meta Ads · Kaleet reklama hisobi",
       tg ? '<button class="btn soft" type="button" data-tgx="set">' + ic("edit", 18) + "Sozlamalar</button>" : '<button class="btn soft" type="button" data-adx="set">' + ic("edit", 18) + "Sozlamalar</button>") +
       '<div class="adch" role="tablist" aria-label="Reklama kanali">' + [["meta", "Meta Ads"], ["tg", "Telegram Ads"]].map(function (c) {
         return '<button type="button" role="tab" data-adch="' + c[0] + '" class="' + (ADCH === c[0] ? "on" : "") + '" aria-selected="' + (ADCH === c[0]) + '">' + c[1] + "</button>";
@@ -1216,16 +1216,33 @@
   function tgLoad() {
     var g = adRange(), my = ++TGL, known = !!TGSINCE;
     if (ADP === "max" || !g.s) g.s = TGSINCE || addD(g.u, -89);
-    Promise.all([rpc("admin_ads_data", { p_since: g.s, p_until: g.u }), rpc("admin_tg_camps").catch(function () { return null })]).then(function (r) {
+    Promise.all([rpc("admin_ads_data", { p_since: g.s, p_until: g.u }), rpc("admin_tg_camps").catch(function () { return null }),
+      adsFn({ since: g.s, until: g.u }, "tg-ads")]).then(function (r) {
       var db = r[0]; TGC = r[1];
       if (my !== TGL || route().name !== "ads" || ADCH !== "tg") return;
       if (db && db.tg_since !== undefined) TGSINCE = db.tg_since;
       if (ADP === "max" && !known && db && db.tg_since) { tgLoad(); return }
-      tgDraw(db || {}, { s: db && db.since || g.s, u: db && db.until || g.u });
+      tgDraw(db || {}, { s: db && db.since || g.s, u: db && db.until || g.u }, r[2] || {});
     }).catch(function (e) { if (route().name === "ads") $("#adb").innerHTML = '<div class="card empty">' + esc(errText(e)) + "</div>" });
   }
-  function tgDraw(db, g) {
+  /* Telegram Ads API: holat va reklama holatlari */
+  var TGST = { active: ["Faol", "ok"], on_hold: ["To'xtab turibdi", "warn"], on_review: ["Tekshiruvda", "warn"], ready_for_review: ["Tekshiruvga tayyor", "mut"],
+    declined: ["Rad etilgan", "bad"], stopped: ["To'xtatilgan", "mut"] };
+  function tgApiCard(api) {
+    var e = api && api.error || "";
+    if (!e || e === "developer_only") return "";
+    var steps = '<ol style="margin:8px 0 0;padding-left:20px;font-size:14px;line-height:1.6">' +
+      "<li>ads.telegram.org → <b>Account → API</b> → <b>Copy Token</b>. «IP address restrictions» maydoni bo'sh qolsin.</li>" +
+      "<li>Supabase → <b>Edge Functions → Secrets</b> → <b>Add new secret</b>: nomi <b>TG_ADS_TOKEN</b>, qiymati — nusxalangan token.</li>" +
+      "<li>Shu sahifani yangilang.</li></ol>";
+    if (e === "nofn") return '<section class="card adbud" style="margin-bottom:16px"><h2>Telegram Ads API hali o\'rnatilmagan</h2><p class="mut" style="margin:0;font-size:14px">Supabase\'da <b>tg-ads</b> server funksiyasi yo\'q. U o\'rnatilgach, sarf va natijalar kabinetdan o\'zi olinadi. Hozircha pastdagi qo\'lda hisob ishlaydi.</p></section>';
+    if (e === "not_configured") return '<section class="card adbud" style="margin-bottom:16px"><h2>Telegram Ads API ulanmagan</h2><p class="mut" style="margin:0;font-size:14px">Token qo\'yilsa, sarf, ko\'rishlar va bosishlar kabinetdan o\'zi olinadi — qo\'lda kiritish kerak bo\'lmaydi.</p>' + steps + "</section>";
+    if (e === "bad_token") return '<section class="card adbud" style="margin-bottom:16px"><h2>Telegram Ads token ishlamayapti</h2><p class="mut" style="margin:0;font-size:14px">Token noto\'g\'ri, bekor qilingan yoki kabinetda IP cheklovi qo\'yilgan. Yangi tokenni qayta qo\'ying:</p>' + steps + "</section>";
+    return '<section class="card adbud" style="margin-bottom:16px"><h2>Telegram Ads\'dan ma\'lumot olinmadi</h2><p class="mut" style="margin:0;font-size:14px">' + esc(api.message || e) + ". Birozdan keyin yangilab ko'ring. Hozircha qo'lda hisob ko'rsatilmoqda.</p></section>";
+  }
+  function tgDraw(db, g, api) {
     var el = $("#adb"); if (!el) return;
+    if (api && api.ok && db.tg_since !== undefined) { tgDrawApi(db, g, api); return }
     if (db.tg_since === undefined) {
       el.innerHTML = '<div class="card"><h2>Baza hali yangilanmagan</h2><p class="mut" style="margin:0;font-size:14px">Telegram Ads hisobi uchun Supabase → SQL Editor\'da <b>app_update_38.sql</b> ni ishga tushiring.</p></div>';
       return;
@@ -1243,7 +1260,8 @@
     var mUsd = spU; spU += cEst;
     var spS = rt ? spU * rt : 0, org = Math.max(0, nu - mu - tu);
     var per = function (n) { return n && spU ? (rt ? som(Math.round(spS / n)) : "") + ' <span class="mut">· ' + usd(spU / n) + "</span>" : "—" };
-    var h = "";
+    var h = tgApiCard(api);
+    var hp = $(".hd p"); if (hp) hp.textContent = "Telegram Ads · sarf qo'lda kiritiladi";
     if (!db.tg_since) h += '<section class="card adbud"><div class="ch"><div><h2>Telegram Ads boshlangan kun</h2><span>Shu kundan keyin «Telegram» deb javob berib ro\'yxatdan o\'tganlar Telegram Ads\'dan kelgan deb hisoblanadi. Undan oldingilar — o\'zi kelganlar.</span></div>' +
       '<button class="btn pri" type="button" data-tgx="set">Kunni kiritish</button></div></section>';
     h += '<section class="kpis k3" aria-label="Yangi foydalanuvchilar" style="margin-bottom:16px">' +
@@ -1285,6 +1303,70 @@
     h += '<div class="note" role="note" style="margin-top:16px">' + ic("alert", 18) + "<span>Qanday hisoblanadi: «Qayerdan bildingiz?» savoliga <b>«Telegram»</b> deb javob berib, " +
       (db.tg_since ? "<b>" + dmy(db.tg_since) + "</b> dan" : "Telegram Ads boshlangan kundan") + " keyin ro'yxatdan o'tganlar Telegram Ads'dan kelgan deb olinadi. «Instagram reklamasi» deganlar — Meta Ads. " +
       "Kimdir reklamasiz (kanal yoki guruhdan) kelganini bilsangiz, foydalanuvchi kartasida manbani «Telegram — reklamasiz» qiling. Sarf: har bir kampaniyaning kunlik byudjeti har kuni o'zi qo'shiladi (taxminiy). Oyda bir marta kabinetdagi haqiqiy summani kiritsangiz, farq to'g'rilash yozuvi bo'lib tushadi va hisob aniq bo'ladi.</span></div>";
+    el.innerHTML = h;
+  }
+  /* API ulangan: sarf, ko'rishlar va bosishlar Telegram Ads kabinetidan; natija (ro'yxat, e'lon, to'lov) — Kaleet bazasidan */
+  function tgDrawApi(db, g, api) {
+    var el = $("#adb"); if (!el) return;
+    var hp = $(".hd p"); if (hp) hp.textContent = "Telegram Ads · kabinetdan avtomatik (API)";
+    var cur = api.currency || "TON", ur = api.rate && +api.rate.usd || 0, rt = adRate(null) || ADRATE;
+    var cn = cur === "TON" ? "TON" : cur === "XTR" ? "⭐" : cur;
+    var nat = function (v) { v = +v || 0; return (cur === "EUR" ? "€" : "") + v.toLocaleString("en-US", { maximumFractionDigits: cur === "XTR" ? 0 : 2 }) + (cur === "EUR" ? "" : " " + cn) };
+    var money = function (v) { v = +v || 0; return ur ? usd(v * ur) : nat(v) };   /* asosiy ko'rinish: dollar; kurs bo'lmasa hisob valyutasi */
+    var both = function (v) { return ur ? usd(v * ur) + ' <span class="mut">· ' + nat(v) + "</span>" : nat(v) };
+    var days = db.days || [], ad = api.daily || [], byDay = {}, sp = 0, vw = 0, ck = 0, ac = 0;
+    ad.forEach(function (x) { byDay[x.day] = (byDay[x.day] || 0) + x.spent; sp += x.spent; vw += x.views; ck += x.clicks; ac += x.actions });
+    var nu = 0, tu = 0, mu = 0, tl = 0, rv = 0, rvAll = 0, utg = 0, ufr = 0, ust = 0, unk = 0;
+    days.forEach(function (x) { nu += x.users; tu += x.users_tgads || 0; mu += x.users_ads || 0; tl += x.listings_tgads || 0; rv += +x.revenue_tgads || 0; rvAll += +x.revenue || 0;
+      utg += x.users_tg || 0; ufr += x.users_friends || 0; ust += x.users_store || 0; unk += x.users_unknown || 0 });
+    var spU = ur ? sp * ur : 0, spS = spU && rt ? spU * rt : 0, org = Math.max(0, nu - mu - tu);
+    var per = function (k) { return k && sp ? (spS ? som(Math.round(spS / k)) + ' <span class="mut">· ' + money(sp / k) + "</span>" : money(sp / k)) : "—" };
+    var acc = api.account || {}, h = "";
+    if (!db.tg_since) h += '<section class="card adbud"><div class="ch"><div><h2>Telegram Ads boshlangan kun</h2><span>Shu kundan keyin «Telegram» deb javob berib ro\'yxatdan o\'tganlar Telegram Ads\'dan kelgan deb hisoblanadi. Undan oldingilar — o\'zi kelganlar.</span></div>' +
+      '<button class="btn pri" type="button" data-tgx="set">Kunni kiritish</button></div></section>';
+    h += '<section class="card adbud" style="margin-bottom:16px"><div class="ch"><div><h2>Kabinet balansi</h2><span>' + esc(acc.title || "Telegram Ads") + " · ads.telegram.org</span></div>" +
+      '<div class="row" style="gap:24px"><div><span class="mut" style="font-size:13px;display:block">Qolgan byudjet</span><b style="font-size:22px' + (acc.remaining_budget < (ur ? 5 / ur : 5) ? ";color:var(--bad)" : "") + '">' + both(acc.remaining_budget) + "</b></div>" +
+      '<div><span class="mut" style="font-size:13px;display:block">Jami sarflangan</span><b style="font-size:22px">' + both(acc.spent_budget) + "</b></div></div></div></section>";
+    h += '<section class="kpis k3" aria-label="Yangi foydalanuvchilar" style="margin-bottom:16px">' +
+      kpi("Yangi foydalanuvchilar", num(nu), '<span class="s">davrda ro\'yxatdan o\'tganlar · test hisoblarsiz</span>') +
+      kpi("O'zi kelganlar", num(org), '<span class="s">Meta Ads\'dan ' + num(mu) + " (alohida) · Telegram " + num(utg) + " · tanishlar " + num(ufr) + " · do'kon " + num(ust) + " · javobsiz " + num(unk) + "</span>") +
+      kpi("Telegram Ads'dan", '<span style="color:var(--kst)">' + num(tu) + "</span>", '<span class="s">' + (tu ? "1 ta foydalanuvchi: " + per(tu) : db.tg_since ? "Hali hech kim kelmagan" : "Boshlangan kun kiritilmagan") + "</span>") +
+      "</section>";
+    h += '<section class="kpis k3" aria-label="Asosiy ko\'rsatkichlar">' +
+      kpi("Reklama sarfi", money(sp), '<span class="s">' + (sp ? (ur ? nat(sp) + (spS ? " · ≈ " + som(Math.round(spS)) : "") : "dollar kursi olinmadi") : "Bu davrda sarf yo'q") + "</span>") +
+      kpi("Reklama orqali e'lonlar", num(tl), '<span class="s">' + (tl ? "1 ta e'lon: " + per(tl) : "Telegram Ads'dan kelganlar hali e'lon joylamagan") + "</span>") +
+      kpi("Telegram'dan kelganlar to'lovi", num(rv) + ' <small style="font-size:15px;font-weight:600">so\'m</small>',
+        '<span class="s ' + (rv && spS && rv >= spS ? "up" : "") + '">' + (spS ? "ROAS " + Math.round(rv / spS * 100) + "% · " + (rv - spS >= 0 ? "foyda " : "zarar ") + som(Math.abs(Math.round(rv - spS))) + " · " : "") +
+        "jami tushum " + som(rvAll) + (db.test ? " · sinov to'lovlarisiz" : "") + "</span>") +
+      "</section>";
+    h += '<section class="minis" aria-label="Telegram Ads ko\'rsatkichlari" style="margin-top:16px">' +
+      mini("Ko'rishlar", num(vw)) + mini("Bosishlar", num(ck)) + mini("CTR", vw ? pcs(ck / vw * 100, 2) + "%" : "—") +
+      mini("CPM (1000 ko'rish)", vw ? money(sp / vw * 1000) : "—") + mini("1 bosish (CPC)", ck ? money(sp / ck) : "—") + "</section>";
+    var mx = { s: 0, u: 0, l: 0 }; days.forEach(function (x) { mx.s = Math.max(mx.s, byDay[x.day] || 0); mx.u = Math.max(mx.u, x.users_tgads || 0); mx.l = Math.max(mx.l, x.listings_tgads || 0) });
+    var every = innerWidth < 700 ? Math.max(1, Math.ceil(days.length / 6)) : days.length > 45 ? 14 : days.length > 31 ? 7 : days.length > 14 ? 3 : 1;
+    var chart = days.length ? '<div class="chart" role="img" aria-label="Kunlar bo\'yicha sarf va natija">' + days.map(function (x) {
+      var s = byDay[x.day] || 0, u = x.users_tgads || 0, l = x.listings_tgads || 0, t = dm(x.day) + ": " + money(s) + " sarf, " + u + " ta foydalanuvchi, " + l + " ta e'lon";
+      return '<div class="d" title="' + esc(t) + '"><span style="height:' + (mx.s ? s / mx.s * 100 : 0) + '%;background:var(--ks)"></span><span style="height:' + (mx.u ? u / mx.u * 100 : 0) +
+        '%;background:var(--tx)"></span><span style="height:' + (mx.l ? l / mx.l * 100 : 0) + '%;background:var(--kg)"></span></div>';
+    }).join("") + '</div><div class="xl" aria-hidden="true">' + days.map(function (x, i) { return "<span>" + ((days.length - 1 - i) % every === 0 ? esc(x.day.slice(8, 10)) : "") + "</span>" }).join("") + "</div>" : '<div class="empty">Bu davrda ma\'lumot yo\'q</div>';
+    var ads = (api.ads || []).slice().sort(function (a, b) { return (b.period.spent - a.period.spent) || (b.id - a.id) });
+    var list = ads.length ? '<div class="adtx">' + ads.map(function (a) {
+      var st = a.paused && a.status === "active" ? ["Pauzada", "mut"] : TGST[a.status] || [a.status || "—", "mut"], p = a.period || {};
+      return '<div class="li"><span style="min-width:0"><b>' + esc(a.title || "Reklama #" + a.id) + '</b> <span class="b ' + st[1] + '" style="height:22px;font-size:12px">' + esc(st[0]) + "</span>" +
+        '<small class="mut" style="display:block;font-size:13px">' + num(p.views) + " ko'rish · " + num(p.clicks) + " bosish" + (p.views ? " · CTR " + pcs(p.clicks / p.views * 100, 2) + "%" : "") +
+        " · CPM " + nat(a.cpm) + (a.daily_budget_limit ? " · kunlik limit " + nat(a.daily_budget_limit) : "") + "</small>" +
+        (a.status === "declined" && a.decline ? '<small style="display:block;font-size:13px;color:var(--bad)">' + esc(a.decline) + "</small>" : "") + "</span>" +
+        '<b style="flex:none">' + money(p.spent) + "</b></div>";
+    }).join("") + "</div>" : '<div class="empty">Kabinetda hali reklama yo\'q</div>';
+    h += '<div class="split" style="margin-top:16px"><section class="card"><div class="ch"><div><h2>Sarf va natija</h2><span>' + dmy(g.s) + " – " + dmy(g.u) + "</span></div></div>" +
+      '<div class="lg"><span><i style="background:var(--ks)"></i>Reklama sarfi</span><span><i style="background:var(--tx)"></i>Telegram Ads\'dan ro\'yxatdan o\'tganlar</span><span><i style="background:var(--kg)"></i>Ular joylagan e\'lonlar</span></div>' + chart + "</section>" +
+      '<section class="card"><div class="ch"><div><h2>Reklamalar</h2><span>Davrdagi sarf bo\'yicha · ' + num(api.ads_total || ads.length) + " ta</span></div>" +
+      '<a class="btn soft" href="https://ads.telegram.org/" target="_blank" rel="noopener">Kabinet</a></div>' + list + "</section></div>";
+    h += '<p class="mut" style="font-size:13px;margin:16px 0 0">Sarf, ko\'rishlar va bosishlar Telegram Ads kabinetidan (kunlar UTC bo\'yicha, ya\'ni Toshkent vaqti 05:00 dan). ' +
+      "Natija — «Qayerdan bildingiz?» savoliga <b>«Telegram»</b> deb javob berib, " + (db.tg_since ? "<b>" + dmy(db.tg_since) + "</b> dan" : "boshlangan kundan") + " keyin ro'yxatdan o'tganlar. " +
+      (ur ? "1 " + esc(cur) + " = " + usd(ur) + " (" + esc(api.rate.src || "") + ")" + (rt ? " · 1 $ = " + num(rt) + " so'm" : "") + " · " : "") +
+      "Ma'lumot " + dt(api.ts) + " holatiga. Qo'lda kiritilgan kampaniya va sarflar API ulangandan keyin hisobga olinmaydi." +
+      ((api.warn || []).length ? '<br><span style="color:var(--warn)">Ogohlantirish: ' + esc(api.warn[0]) + "</span>" : "") + "</p>";
     el.innerHTML = h;
   }
   function tgSetOpen() {
