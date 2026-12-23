@@ -1310,7 +1310,7 @@
     var el = $("#adb"); if (!el) return;
     var hp = $(".hd p"); if (hp) hp.textContent = "Telegram Ads · kabinetdan avtomatik (API)";
     var cur = api.currency || "TON", ur = api.rate && +api.rate.usd || 0, rt = adRate(null) || ADRATE;
-    var cn = cur === "TON" ? "TON" : cur === "XTR" ? "⭐" : cur;
+    var cn = cur === "TON" || cur === "GRAM" ? "Gram" : cur === "XTR" ? "⭐" : cur;   /* Toncoin endi Gram deb ataladi */
     var nat = function (v) { v = +v || 0; return (cur === "EUR" ? "€" : "") + v.toLocaleString("en-US", { maximumFractionDigits: cur === "XTR" ? 0 : 2 }) + (cur === "EUR" ? "" : " " + cn) };
     var money = function (v) { v = +v || 0; return ur ? usd(v * ur) : nat(v) };   /* asosiy ko'rinish: dollar; kurs bo'lmasa hisob valyutasi */
     var both = function (v) { return ur ? usd(v * ur) + ' <span class="mut">· ' + nat(v) + "</span>" : nat(v) };
@@ -1364,7 +1364,7 @@
       '<a class="btn soft" href="https://ads.telegram.org/" target="_blank" rel="noopener">Kabinet</a></div>' + list + "</section></div>";
     h += '<p class="mut" style="font-size:13px;margin:16px 0 0">Sarf, ko\'rishlar va bosishlar Telegram Ads kabinetidan (kunlar UTC bo\'yicha, ya\'ni Toshkent vaqti 05:00 dan). ' +
       "Natija — «Qayerdan bildingiz?» savoliga <b>«Telegram»</b> deb javob berib, " + (db.tg_since ? "<b>" + dmy(db.tg_since) + "</b> dan" : "boshlangan kundan") + " keyin ro'yxatdan o'tganlar. " +
-      (ur ? "1 " + esc(cur) + " = " + usd(ur) + " (" + esc(api.rate.src || "") + ")" + (rt ? " · 1 $ = " + num(rt) + " so'm" : "") + " · " : "") +
+      (ur ? "1 " + esc(cn) + " = " + usd(ur) + " (" + esc(api.rate.src || "") + ")" + (rt ? " · 1 $ = " + num(rt) + " so'm" : "") + " · " : "") +
       "Ma'lumot " + dt(api.ts) + " holatiga. Qo'lda kiritilgan kampaniya va sarflar API ulangandan keyin hisobga olinmaydi." +
       ((api.warn || []).length ? '<br><span style="color:var(--warn)">Ogohlantirish: ' + esc(api.warn[0]) + "</span>" : "") + "</p>";
     el.innerHTML = h;
