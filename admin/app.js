@@ -1190,9 +1190,8 @@
       mini("1 bosish (CPC)", usd(toU(+T.cost_per_inline_link_click || 0, cur, rt))) + mini("1000 ko'rsatish (CPM)", usd(toU(+T.cpm || 0, cur, rt))) +
       (installs ? mini("Ilova o'rnatish", num(installs)) : "") + "</section>";
 
-    /* kampaniyalar va reklamalar */
+    /* kampaniyalar */
     var cs = (m.campaigns || []).slice().sort(function (a, b) { return (+b.spend || 0) - (+a.spend || 0) });
-    var as = (m.ads || []).slice().sort(function (a, b) { return (+b.spend || 0) - (+a.spend || 0) });
     function st(s) { s = String(s || "").toUpperCase(); var v = ADST[s] || [s ? s.toLowerCase() : "—", "mut"]; return '<span class="b ' + v[1] + '" style="height:22px;font-size:12px">' + esc(v[0]) + "</span>" }
     function row(x, name, thumb) {
       var s = toU(+x.spend || 0, cur, rt), c = +x.inline_link_clicks || 0;
@@ -1202,9 +1201,7 @@
         (actMax(x, RXU) ? " · <b style=\"color:var(--tx)\">" + num(actMax(x, RXU)) + " ro'yxat</b> (" + usd(s / actMax(x, RXU)) + ")" : "") + (actMax(x, RXL) ? " · " + num(actMax(x, RXL)) + " e'lon" : "") + "</small></span><b class=\"nw\">" + usd(s) + "</b></div>";
     }
     h += '<div class="grid2"><section class="card"><div class="ch"><h2>Kampaniyalar</h2><span>' + cs.length + " ta</span></div>" +
-      (cs.length ? cs.map(function (c) { return row(c, c.campaign_name, null) }).join("") : '<div class="empty">Bu davrda kampaniya sarfi yo\'q</div>') + "</section>" +
-      '<section class="card"><div class="ch"><h2>Reklamalar</h2><span>' + as.length + " ta</span></div>" +
-      (as.length ? as.map(function (a) { return row(a, a.ad_name, a.thumb || "") }).join("") : '<div class="empty">Bu davrda reklama sarfi yo\'q</div>') + "</section></div>";
+      (cs.length ? cs.map(function (c) { return row(c, c.campaign_name, null) }).join("") : '<div class="empty">Bu davrda kampaniya sarfi yo\'q</div>') + "</section></div>";
 
     h += '<p class="mut" style="font-size:12px;margin:0">' + esc(A.name || "Reklama hisobi") + " · " + esc(cur) +
       (rt ? " · 1 $ = " + num(rt) + " so'm (" + (ADSET && ADSET.rate ? "qo'lda kiritilgan" : esc(m.rate && m.rate.src || "")) + ")" : "") +
