@@ -1005,7 +1005,7 @@
         '<div class="seg" role="group" aria-label="Davr" style="margin-bottom:16px">' + [7, 30, 90, 365].map(function (p) {
           return '<button type="button" data-rper="' + p + '" class="' + (REVP === p ? "on" : "") + '" aria-pressed="' + (REVP === p) + '">' + (p === 365 ? "1 yil" : p + " kun") + "</button>" }).join("") + "</div>" +
         '<section class="stat4" style="margin-bottom:16px">' + kpi("Davr bo'yicha tushum", num(r.period) + ' <small style="font-size:15px;font-weight:600">so\'m</small>', '<span class="mut" style="font-size:13px">so\'nggi ' + REVP + " kun</span>") +
-        kpi("Jami haqiqiy tushum", num(r.total) + ' <small style="font-size:15px;font-weight:600">so\'m</small>', '<span class="mut" style="font-size:13px">sinov to\'lovlarisiz</span>') +
+        kpi("Jami haqiqiy tushum", num(r.total) + ' <small style="font-size:15px;font-weight:600">so\'m</small>', '<span class="mut" style="font-size:13px">sinov to\'lovlari va test hisoblarsiz</span>') +
         kpi("Hamyonlar to'ldirildi", num(r.topups) + ' <small style="font-size:15px;font-weight:600">so\'m</small>', '<span class="mut" style="font-size:13px">so\'nggi ' + REVP + " kun</span>") +
         kpi("Hamyonlardagi qoldiq", num(r.wallets) + ' <small style="font-size:15px;font-weight:600">so\'m</small>', '<span class="mut" style="font-size:13px">foydalanuvchilar mablag\'i</span>') + "</section>" +
         ((r.days || []).length ? '<section class="card" style="margin-bottom:16px"><h2>Kunlar bo\'yicha</h2>' + r.days.map(function (x) {
@@ -1013,7 +1013,7 @@
         '<section class="card" style="margin-bottom:16px"><h2>Xizmatlar bo\'yicha</h2>' + ((r.products || []).length ? r.products.map(function (x) {
           return '<div class="li"><span><b>' + esc(x.title) + "</b><small>" + num(x.n) + " ta xarid</small></span><b>" + som(x.amount) + "</b></div>" }).join("") : '<div class="empty">Hali xarid yo\'q</div>') + "</section>" +
         '<section class="card"><h2>Oxirgi xaridlar</h2>' + ((r.recent || []).length ? r.recent.map(function (x) {
-          return '<div class="li"><span><b>' + esc(x.title) + (x.test ? ' <span class="b mut" style="height:18px;font-size:11px">sinov</span>' : "") + "</b><small>" + esc((x.user_name || "—") + " · " + (PMN[x.method] || x.method) + " · " + dt(x.created_at)) +
+          return '<div class="li"><span><b>' + esc(x.title) + (x.user_test ? ' <span class="b mut" style="height:18px;font-size:11px">test hisob</span>' : x.test ? ' <span class="b mut" style="height:18px;font-size:11px">sinov</span>' : "") + "</b><small>" + esc((x.user_name || "—") + " · " + (PMN[x.method] || x.method) + " · " + dt(x.created_at)) +
             (x.listing_id ? ' · <a class="link" href="#/listings?s=all&q=' + x.listing_id + '">' + esc(x.listing_title || ("№ " + x.listing_id)) + "</a>" : "") + "</small></span><b>" + som(x.amount) + "</b></div>" }).join("") : '<div class="empty">Hali xarid yo\'q</div>') + "</section>";
       $("#rvb").innerHTML = h;
     }).catch(function (e) { $("#rvb").innerHTML = '<div class="card empty">' + esc(errText(e)) + "<br><small>Supabase'da app_update_5.sql ishga tushirilganini tekshiring.</small></div>" });
