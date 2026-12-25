@@ -93,6 +93,7 @@
   var LST = { active: ["Faol", "ok"], pending: ["Moderatsiyada", "warn"], rejected: ["Rad etilgan", "bad"], archived: ["Arxivda", "mut"] };
   var RST = { "new": ["Yangi", "warn"], in_progress: ["Ko'rib chiqilmoqda", "acc"], resolved: ["Hal qilingan", "ok"], dismissed: ["Asossiz", "mut"] };
   var ACT = {
+    listing_ai_approved: "AI avtomatik tasdiqladi", listing_ai_rejected: "AI avtomatik rad etdi", ai_mod_settings: "AI moderatsiya sozlamalari",
     product_grant: "Paket/tarif berildi", role_changed: "Foydalanuvchi turi o'zgartirildi",
     user_blocked: "Bloklandi", user_unblocked: "Blokdan chiqarildi", user_warned: "Ogohlantirish berildi", note_added: "Izoh qo'shildi",
     listing_active: "E'lon faollashtirildi", listing_rejected: "E'lon rad etildi", listing_archived: "E'lon arxivlandi", listing_pending: "E'lon moderatsiyaga qaytarildi",
@@ -838,7 +839,7 @@
   var LQ = { s: "active", q: "", cat: "", city: "", page: 0 }, LPS = 24;
   function listingsPage() {
     var p = route().params; if (p.s) LQ.s = p.s; if (p.q != null) LQ.q = p.q;
-    root.innerHTML = shell("listings", header("E'lonlar", "Yuklanmoqda…") +
+    root.innerHTML = shell("listings", header("E'lonlar", "Yuklanmoqda…", '<button class="btn soft" type="button" data-ai="cfg">' + ic("shield", 18) + "AI moderatsiya</button>") +
       '<div class="tabs" id="lt" role="group" aria-label="E\'lon holati"></div>' +
       '<div class="row"><label class="search">' + ic("search", 18) + '<span class="sr">Qidirish</span><input id="lq" type="search" value="' + esc(LQ.q) + '" placeholder="Sarlavha, manzil, ism yoki e\'lon raqami"></label>' +
       '<label><span class="sr">Mulk turi</span><select class="sel" id="lcat"><option value="">Barcha turlar</option>' + ["Hovli", "Kvartira", "Ofis", "Do'kon", "Yer maydoni", "Ombor", "O'quv markazi", "Biznes markazi", "Savdo markazi", "Restoran / Kafe"].map(function (c) {
@@ -867,6 +868,7 @@
       $("#lg").innerHTML = rows.length ? '<div class="kgrid">' + rows.map(kCard).join("") + "</div>" +
         (r.total > LPS ? '<section class="card flush" style="margin-top:16px">' + pager(LQ.page, LPS, r.total, "l") + "</section>" : "")
         : '<div class="card empty">' + (LQ.s === "pending" ? "Moderatsiya kutayotgan e'lon yo'q" : LQ.s === "review" ? "Tekshirilmagan pullik e'lon yo'q" : "Mos e'lon topilmadi") + "</div>";
+      if (rows.length) aiMark(rows);
     }).catch(showErr);
   }
   function som(n) { return num(n) + " so'm" }
@@ -910,6 +912,79 @@
       '<div class="name">' + esc(l.title) + '</div><div class="meta">' + esc([l.address, l.city].filter(Boolean).join(", ")) + "</div>" + (l.details ? '<div class="meta">' + esc(l.details) + "</div>" : "") + "</div></article>" +
       kStrip(l) + '<div class="kacts">' + kActs(l) + "</div></div>";
   }
+  /* ---------- AI moderatsiya (app_update_43) ---------- */
+  var AIV = { ok: ["ok", "AI: ishonchli"], warn: ["warn", "AI: shubhali"], bad: ["bad", "AI: qoidabuzar"], error: ["mut", "AI: xato"] };
+  function aiBadge(a, st) {
+    if (!a) return st === "pending" ? '<span class="b mut" title="AI tekshiruvi kutilmoqda">AI: tekshirilmoqda</span>' : "";
+    if (a.stale && st === "pending") return '<span class="b mut" title="E\'lon tahrirlangan — qayta tekshirilmoqda">AI: qayta tekshirilmoqda</span>';
+    if (a.action === "approved") return '<span class="b ok" title="AI avtomatik tasdiqladi">AI tasdiqladi</span>';
+    if (a.action === "rejected") return '<span class="b bad" title="AI avtomatik rad etdi">AI rad etdi</span>';
+    var v = AIV[a.verdict]; return v ? '<span class="b ' + v[0] + '">' + v[1] + (a.confidence != null && a.verdict !== "error" ? " · " + a.confidence + "%" : "") + "</span>" : "";
+  }
+  function aiWhy(a) { return a ? (a.reasons || []).concat(a.rules || []) : [] }
+  function aiMark(rows) {
+    rpc("admin_ai_for", { p_ids: rows.map(function (l) { return l.id }) }).then(function (m) {
+      if (route().name !== "listings") return;
+      rows.forEach(function (l) {
+        var a = m[l.id], art = $('.kitem article[data-open="' + l.id + '"]'); if (!art) return;
+        var it = art.parentNode, sp = $(".kstrip", it), b = aiBadge(a, l.status); if (!sp || !b) return;
+        var no = $(".no", sp), stb = no.nextElementSibling; (stb && stb.classList.contains("b") ? stb : no).insertAdjacentHTML("afterend", b);
+        var why = aiWhy(a);
+        if (l.status === "pending" && why.length && !a.stale) sp.insertAdjacentHTML("afterend", '<div class="kai">' + ic("alert", 16) + "<span>" + why.map(esc).join(" · ") + "</span></div>");
+      });
+    }).catch(function () { /* SQL 43 hali ishga tushirilmagan */ });
+  }
+  function aiBox(id, st) {
+    rpc("admin_ai_for", { p_ids: [+id] }).then(function (m) {
+      if (!DW || DW.id != id) return;
+      var a = m[id], acts = $(".dside .dacts", DW.el); if (!acts) return;
+      if (!a && st !== "pending") return;
+      var why = aiWhy(a), ck = a && a.checks || {}, CK = [["photos_property", "Rasmlar — ko'chmas mulk"], ["photos_clean", "Rasmlar toza"], ["photos_safe", "Rasmlar maqbul"], ["matches", "Matn va rasmlar mos"], ["text_clean", "Matn toza"], ["price_ok", "Narx mos"]];
+      var h = '<div class="dbox dai"><h4>AI tekshiruvi</h4>' + (!a ? '<p class="mut" style="margin:0;font-size:14px">Tekshirilmoqda… Odatda bir necha soniya.</p>' :
+        '<div class="daih">' + aiBadge(a, st) + '<small class="mut">' + dt(a.checked_at) + "</small></div>" +
+        (a.verdict === "error" ? '<p class="mut" style="margin:0;font-size:13px">' + esc(a.error || "AI javob bermadi") + "</p>" : "") +
+        (why.length ? '<ul class="daiw">' + why.map(function (x) { return "<li>" + esc(x) + "</li>" }).join("") + "</ul>" : (a.verdict === "ok" ? '<p style="margin:0;font-size:14px">Muammo topilmadi.</p>' : "")) +
+        (Object.keys(ck).length ? '<div class="daic">' + CK.filter(function (c) { return c[0] in ck }).map(function (c) {
+          return '<span class="' + (ck[c[0]] ? "y" : "n") + '">' + ic(ck[c[0]] ? "check" : "x", 14) + esc(c[1]) + "</span>";
+        }).join("") + "</div>" : "") +
+        (a.note ? '<p style="margin:0;font-size:13px"><span class="mut">Egasiga yozilgan sabab:</span> ' + esc(a.note) + "</p>" : "")) +
+        (st === "pending" && ME && ME.role === "developer" ? '<button class="btn soft sm" type="button" data-ai="re" data-id="' + id + '">' + ic("refresh", 16) + "Qayta tekshirish</button>" : "") + "</div>";
+      acts.insertAdjacentHTML("afterend", h);
+    }).catch(function () { });
+  }
+  function aiCfgOpen() {
+    rpc("admin_ai_stats", { p_days: 30 }).then(function (s) {
+      var c = s.cfg || {}, dev = ME && ME.role === "developer", d = document.createElement("div"); d.className = "dlg";
+      var sw = function (k, t, sub) { return '<div class="aisw"><span><b>' + t + "</b><small>" + sub + '</small></span><button type="button" class="sw' + (c[k] ? " on" : "") + '" role="switch" aria-checked="' + !!c[k] + '" data-k="' + k + '" aria-label="' + esc(t) + '"' + (dev ? "" : " disabled") + "><i></i></button></div>" };
+      var n = function (k, v) { return '<div class="aist"><b>' + v + "</b><span>" + k + "</span></div>" };
+      d.innerHTML = '<form class="in" role="dialog" aria-modal="true" aria-labelledby="ai-t" novalidate><h2 id="ai-t">AI moderatsiya</h2>' +
+        "<p>Claude Haiku 5.5 har bir yangi va tahrirlangan e'lonni tekshiradi. Shubhali e'lonlar «Moderatsiyada» ro'yxatida qoladi.</p>" +
+        '<div class="aigr">' + n("tekshirildi (30 kun)", num(s.checked)) + n("avtomatik tasdiqlandi", num(s.approved)) + n("avtomatik rad etildi", num(s.rejected)) + n("sizga qoldi", num(s.manual)) +
+        n("AI adashgan (siz qaytargan)", num(s.overruled)) + n("xarajat (30 kun)", usd(+s.cost || 0)) + "</div>" +
+        '<p class="mut" style="margin-top:-6px;font-size:13px">Bugun ' + num(s.today) + " ta tekshirildi · kunlik chegara " + num(c.daily) + (s.errors ? " · " + num(s.errors) + " ta xato" : "") + "</p>" +
+        sw("enabled", "AI tekshiruvi", "O'chirilsa — hamma e'lon odatdagidek qo'lda moderatsiya qilinadi") +
+        sw("auto_approve", "Ishonchlilarini avtomatik tasdiqlash", "AI ishonchi " + c.min_ok + "% va undan yuqori bo'lsa") +
+        sw("auto_reject", "Qoidabuzarlarni avtomatik rad etish", "AI ishonchi " + c.min_bad + "% va undan yuqori bo'lsa · egasiga sabab bilan xabar boradi") +
+        '<label class="field">Kunlik chegara (e\'lon)<input name="daily" type="number" min="1" max="5000" value="' + esc(c.daily) + '"' + (dev ? "" : " disabled") + "></label>" +
+        '<div class="err" role="alert" hidden></div>' +
+        '<div class="acts"><button class="btn soft" type="button" data-x="0">Yopish</button>' + (dev ? '<button class="btn pri" type="submit">Saqlash</button>' : "") + "</div></form>";
+      document.body.appendChild(d);
+      var f = $("form", d);
+      function close() { d.remove(); document.removeEventListener("keydown", key) }
+      function key(e) { if (e.key === "Escape") close() }
+      document.addEventListener("keydown", key);
+      d.addEventListener("click", function (e) {
+        if (e.target === d || e.target.closest('[data-x="0"]')) { close(); return }
+        var b = e.target.closest(".sw[data-k]"); if (b && !b.disabled) { var on = !b.classList.contains("on"); b.classList.toggle("on", on); b.setAttribute("aria-checked", on) }
+      });
+      f.addEventListener("submit", function (e) {
+        e.preventDefault(); var er = $(".err", f), p = { min_ok: c.min_ok, min_bad: c.min_bad, daily: +f.daily.value || c.daily };
+        Array.prototype.forEach.call(f.querySelectorAll(".sw[data-k]"), function (b) { p[b.dataset.k] = b.classList.contains("on") });
+        rpc("admin_ai_settings_save", { p: p }).then(function () { close(); toast("Saqlandi.") }).catch(function (x) { er.hidden = false; er.textContent = errText(x) });
+      });
+    }).catch(function (e) { toast(/admin_ai_stats|PGRST202|does not exist/i.test(errText(e) + (e && e.message)) ? "Avval Supabase'da app_update_43.sql ni ishga tushiring." : errText(e)) });
+  }
+
   /* Ochilgan e'lon: chapda ilovadagi sahifa, o'ngda (telefonda pastda) admin ma'lumotlari */
   var ROLEN = { owner: "Mulk egasi", realtor: "Rieltor", buyer: "Xaridor" };
   function openListing(id) {
@@ -956,6 +1031,7 @@
     $(".dwp", DW.el).innerHTML = '<div class="dapp">' + app + "</div>" + side + bar;
     var tr = $(".dtr", DW.el), cn = $(".dcnt", DW.el);
     if (tr && cn) tr.addEventListener("scroll", function () { cn.textContent = (Math.round(tr.scrollLeft / Math.max(1, tr.clientWidth)) + 1) + " / " + im.length }, { passive: true });
+    aiBox(id, l.status);
   }
 
   function promoBox(l) {
@@ -1889,7 +1965,7 @@
       });
       return;
     }
-    var t = e.target.closest("[data-act],[data-per],[data-uf],[data-pg],[data-ls],[data-mod],[data-rs],[data-rep],[data-rm],[data-rev],[data-del],[data-rper],[data-open],[data-dwx],[data-promo],[data-dmore],[data-role],[data-rxok]"); if (!t) return;
+    var t = e.target.closest("[data-act],[data-per],[data-uf],[data-pg],[data-ls],[data-mod],[data-rs],[data-rep],[data-rm],[data-rev],[data-del],[data-rper],[data-open],[data-dwx],[data-promo],[data-dmore],[data-role],[data-rxok],[data-ai]"); if (!t) return;
     var d = t.dataset, uid = d.uid || root.dataset.user;
     if (d.act === "theme") { save(TK, theme() === "dark" ? "light" : "dark"); applyTheme(); $$('[data-act="theme"]').forEach(function (b) { b.innerHTML = ic(theme() === "dark" ? "sun" : "moon") }); return }
     if (d.act === "pw") { var i = t.previousElementSibling; i.type = i.type === "password" ? "text" : "password"; t.setAttribute("aria-label", i.type === "password" ? "Parolni ko'rsatish" : "Parolni yashirish"); return }
@@ -1900,6 +1976,8 @@
     if (d.rxok) { t.disabled = true; rpc("admin_rx_verify", { p_user: d.rxok, p_on: true }).then(function () { toast("✓ belgisi berildi"); rxReqLoad() }).catch(function (e) { t.disabled = false; showErr(e) }); return }
     if (d.pg) { var p = d.pg.split(":"); if (p[0] === "u") { UQ.page = Math.max(0, UQ.page + +p[1]); loadUsers() } else { LQ.page = Math.max(0, LQ.page + +p[1]); loadListings() } window.scrollTo(0, 0); return }
     if (d.ls) { LQ.s = d.ls; LQ.page = 0; loadListings(); return }
+    if (d.ai === "cfg") { aiCfgOpen(); return }
+    if (d.ai === "re") { t.disabled = true; rpc("admin_ai_recheck", { p_id: +d.id }).then(function () { toast("Qayta tekshiruvga yuborildi."); var bx = t.closest(".dai"); if (bx) bx.remove(); setTimeout(function () { if (DW && DW.id == d.id) aiBox(d.id, "pending") }, 8000) }).catch(function (e) { t.disabled = false; showErr(e) }); return }
     if (d.rs) { RQ.s = d.rs; loadReports(); return }
     if (d.rev) { rpc("admin_listing_reviewed", { p_id: +d.rev }).then(function () { toast("Belgilandi: ko'rib chiqildi."); closeListing(); loadListings() }).catch(showErr); return }
     if (d.del) {
