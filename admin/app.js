@@ -111,7 +111,7 @@
     home: '<path d="M3 10.5 12 3l9 7.5M5 9v11h14V9M10 20v-6h4v6"/>',
     reel: '<rect x="4" y="3.6" width="16" height="16.8" rx="4.8"/><path d="M10.2 8.7v6.6l5.3-3.3z"/>',
     flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
-    shield: '<path d="M12 3 4 6v6c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>', shield: '<path d="M12 3 4 6v6c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/>',
     out: '<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>',
     moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/>',
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
@@ -841,7 +841,7 @@
   var LQ = { s: "active", q: "", cat: "", city: "", page: 0 }, LPS = 24;
   function listingsPage() {
     var p = route().params; if (p.s) LQ.s = p.s; if (p.q != null) LQ.q = p.q;
-    root.innerHTML = shell("listings", header("E'lonlar", "Yuklanmoqda…", '<button class="btn soft" type="button" data-ai="cfg">' + ic("shield", 18) + "AI moderatsiya</button>") +
+    root.innerHTML = shell("listings", header("E'lonlar", "Yuklanmoqda…", '<button class="btn soft" type="button" data-term="1">' + ic("clock", 18) + 'Muddat</button><button class="btn soft" type="button" data-ai="cfg">' + ic("shield", 18) + "AI moderatsiya</button>") +
       '<div class="tabs" id="lt" role="group" aria-label="E\'lon holati"></div>' +
       '<div class="row"><label class="search">' + ic("search", 18) + '<span class="sr">Qidirish</span><input id="lq" type="search" value="' + esc(LQ.q) + '" placeholder="Sarlavha, manzil, ism yoki e\'lon raqami"></label>' +
       '<label><span class="sr">Mulk turi</span><select class="sel" id="lcat"><option value="">Barcha turlar</option>' + ["Hovli", "Kvartira", "Ofis", "Do'kon", "Yer maydoni", "Ombor", "O'quv markazi", "Biznes markazi", "Savdo markazi", "Restoran / Kafe"].map(function (c) {
@@ -1031,6 +1031,35 @@
     else if (d.reel) { if (d.reel === "rejected") reelReject(d.id); else { t.disabled = true; reelSet(d.id, d.reel).then(function () { t.disabled = false }) } }
     else openReel(d.ropen);
   });
+
+  /* ---------- Reklamasiz e'lon muddati (app_update_48) ---------- */
+  function termCfg() {
+    rpc("admin_term").then(function (c) {
+      var dev = ME && ME.role === "developer", d = document.createElement("div"); d.className = "dlg";
+      function kv(v, t) { return "<div><b>" + num(v) + "</b><small>" + t + "</small></div>" }
+      d.innerHTML = '<form class="in" role="dialog" aria-modal="true" aria-labelledby="tc-t" novalidate><h2 id="tc-t">E\'lon muddati</h2><p>Muddati tugagan e\'lon o\'chirilmaydi, berkitiladi. Egasi uni bepul uzaytiradi. TOP va VIP turganda muddat o\'tmaydi.</p>' +
+        '<div class="tst">' + kv(c.active, "faol e\'lon") + kv(c.soon, "javob kutilyapti") + kv(c.expired, "muddati tugagan") + "</div>" +
+        '<div class="aisw"><span><b>Muddat yoqilgan</b><small>Yoqilgan kundan hamma e\'lonning muddati yangidan boshlanadi, hech narsa birdaniga berkilmaydi</small></span><button type="button" class="sw' + (c.enabled ? " on" : "") + '" role="switch" aria-checked="' + !!c.enabled + '" aria-label="Muddat yoqilgan"' + (dev ? "" : " disabled") + "></button></div>" +
+        '<label class="field">Necha kun faol turadi<input name="days" type="number" min="7" max="180" value="' + esc(c.days) + '"' + (dev ? "" : " disabled") + '></label><p class="mut" style="font-size:13px;margin-top:6px">Egasiga ' + esc(c.warn) + " kun oldin xabar boradi." + '</p><p class="err" role="alert" hidden></p>' +
+        '<div class="acts"><button class="btn soft" type="button" data-x="0">Yopish</button>' + (dev ? '<button class="btn pri" type="submit">Saqlash</button>' : "") + "</div></form>";
+      document.body.appendChild(d);
+      var f = $("form", d);
+      function close() { d.remove(); document.removeEventListener("keydown", key) }
+      function key(e) { if (e.key === "Escape") close() }
+      document.addEventListener("keydown", key);
+      d.addEventListener("click", function (e) {
+        if (e.target === d || e.target.closest('[data-x="0"]')) return close();
+        var b = e.target.closest(".sw"); if (b && !b.disabled) { var on = !b.classList.contains("on"); b.classList.toggle("on", on); b.setAttribute("aria-checked", on) }
+      });
+      f.addEventListener("submit", function (e) {
+        e.preventDefault(); var n = +f.days.value, er = $(".err", f);
+        if (!(n >= 7 && n <= 180)) { er.hidden = false; er.textContent = "7 dan 180 gacha kun yozing."; return f.days.focus() }
+        rpc("admin_term_save", { p: { enabled: $(".sw", f).classList.contains("on"), days: n } }).then(function (r) { close(); toast(r.enabled ? "Saqlandi. Muddat: " + r.days + " kun." : "Saqlandi. Muddat o'chiq.") })
+          .catch(function (x) { er.hidden = false; er.textContent = errText(x) });
+      });
+    }).catch(function (e) { toast(errText(e)) });
+  }
+  document.addEventListener("click", function (e) { if (e.target.closest("[data-term]")) termCfg() });
 
   /* ---------- AI moderatsiya (app_update_43) ---------- */
   var AIV = { ok: ["ok", "AI: ishonchli"], warn: ["warn", "AI: shubhali"], bad: ["bad", "AI: qoidabuzar"], error: ["mut", "AI: xato"] };
