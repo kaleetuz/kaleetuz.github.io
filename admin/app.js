@@ -915,7 +915,7 @@
       kStrip(l) + '<div class="kacts">' + kActs(l) + "</div></div>";
   }
   /* ---------- Reels (app_update_44) ---------- */
-  var RHOST = "https://video.kaleet.uz/", RQ = { s: "review" }, RROWS = {}, RCFG = {};
+  var RHOST = "https://reels.kaleet.uz/", RQ = { s: "review" }, RROWS = {}, RCFG = {};
   var RST = { review: ["Tasdiq kutyapti", "warn"], checking: ["AI ko'ryapti", "mut"], live: ["Faol", "ok"], rejected: ["Rad etilgan", "bad"], hidden: ["Berkitilgan", "mut"] };
   var RCK = [["property", "Ko'chmas mulk", "Ko'chmas mulk emas"], ["safe", "Nomaqbul narsa yo'q", "Nomaqbul narsa bor"], ["clean", "Raqam, havola, belgi yo'q", "Raqam, havola yoki belgi bor"], ["matches", "E'longa mos", "E'longa mos emas"]];
   var RWHY = ["Videoda telefon raqami yoki havola bor", "Video ko'chmas mulk haqida emas", "Boshqa ilova yoki kanal belgisi bor", "Video e'longa mos emas", "Nomaqbul kontent", "Video juda qorong'i yoki tushunarsiz"];
