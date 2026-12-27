@@ -98,6 +98,7 @@
     user_blocked: "Bloklandi", user_unblocked: "Blokdan chiqarildi", user_warned: "Ogohlantirish berildi", note_added: "Izoh qo'shildi",
     listing_active: "E'lon faollashtirildi", listing_rejected: "E'lon rad etildi", listing_archived: "E'lon arxivlandi", listing_pending: "E'lon moderatsiyaga qaytarildi",
     report_resolved: "Shikoyat hal qilindi", report_dismissed: "Shikoyat asossiz deb topildi", report_in_progress: "Shikoyat ko'rib chiqilmoqda", report_new: "Shikoyat qayta ochildi",
+    reel_live: "Reels tasdiqlandi", reel_rejected: "Reels rad etildi", reel_hidden: "Reels berkitildi", reels_settings: "Reels sozlamalari",
     listing_posted: "Kaleet Group nomidan e'lon joylandi",
     admin_role_set: "Admin roli berildi", admin_role_removed: "Admin roli olib tashlandi",
     rx_verified: "Rieltorga ✓ belgisi berildi", rx_unverified: "Rieltordan ✓ belgisi olindi", user_meta: "Manba / test belgisi o'zgartirildi"
@@ -108,6 +109,7 @@
     stats: '<path d="M4 20V11M10 20V5M16 20v-6M21 20H3"/>',
     users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5c1.9.6 3.1 2.6 3.5 5.5"/>',
     home: '<path d="M3 10.5 12 3l9 7.5M5 9v11h14V9M10 20v-6h4v6"/>',
+    reel: '<rect x="4" y="3.6" width="16" height="16.8" rx="4.8"/><path d="M10.2 8.7v6.6l5.3-3.3z"/>',
     flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
     shield: '<path d="M12 3 4 6v6c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/>',
     out: '<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>',
@@ -303,7 +305,7 @@
       '<a class="brand" href="#/" aria-label="Kaleet Admin"><span class="bkey">' + KEYSVG + '</span><span class="bwm"><b>Kaleet</b><span class="lgbadge">ADMIN</span></span></a>' +
       '<nav class="nav" aria-label="Asosiy menyu">' +
       ordSort("nav", [["stats", "#/", "stats", "Statistika"], ["users", "#/users", "users", "Foydalanuvchilar"],
-        ["listings", "#/listings", "home", "E'lonlar", (NAVC.pending || 0) + (NAVC.review || 0)], ["post", "#/post", "plus", "E'lon qo'shish"], ["reports", "#/reports", "flag", "Shikoyatlar", NAVC.reports],
+        ["listings", "#/listings", "home", "E'lonlar", (NAVC.pending || 0) + (NAVC.review || 0)], ["reels", "#/reels", "reel", "Reels", NAVC.reels], ["post", "#/post", "plus", "E'lon qo'shish"], ["reports", "#/reports", "flag", "Shikoyatlar", NAVC.reports],
         ["revenue", "#/revenue", "money", "Daromad"]].concat(dev ? [["prices", "#/prices", "tag", "Narxlar"], ["ads", "#/ads", "ads", "Reklama"], ["roadmap", "#/roadmap", "map", "Roadmap"], ["admins", "#/admins", "shield", "Adminlar"]] : []))
         .map(function (x) { return a(x[0], x[1], x[2], x[3], x[4]) }).join("") +
       '<button type="button" class="navord ordb" data-ord="nav" aria-label="Menyu tartibini o\'zgartirish">' + ic("sort", 18) + "<span>Tartibni o'zgartirish</span></button></nav>" +
@@ -315,7 +317,7 @@
       '<nav class="mnav" aria-label="Menyu">' + [["listings", "#/listings", "home", "E'lonlar", (NAVC.pending || 0) + (NAVC.review || 0)], ["users", "#/users", "users", "Odamlar"], ["stats", "#/", "stats", "Statistika"],
         dev ? ["ads", "#/ads", "ads", "Reklama"] : ["reports", "#/reports", "flag", "Shikoyat", NAVC.reports]].map(function (x) {
         return '<a href="' + x[1] + '" class="' + (active === x[0] || active === "user" && x[0] === "users" ? "on" : "") + '">' + ic(x[2], 22) + (x[4] ? '<i class="cnt">' + num(x[4]) + "</i>" : "") + "<span>" + x[3] + "</span></a>" }).join("") +
-      '<button type="button" data-act="more" class="' + ((dev ? ["revenue", "reports"] : ["revenue"]).indexOf(active) > -1 ? "on" : "") + '">' + ic("more", 22) + "<span>Ko'proq</span></button></nav></div>";
+      '<button type="button" data-act="more" class="' + ((dev ? ["reels", "revenue", "reports"] : ["reels", "revenue"]).indexOf(active) > -1 ? "on" : "") + '">' + ic("more", 22) + "<span>Ko'proq</span></button></nav></div>";
   }
   function reloadBtn() { return '<button class="ib" type="button" data-act="reload" aria-label="Yangilash" title="Yangilash">' + ic("refresh") + "</button>" }
   function header(title, sub, extra) {
@@ -578,7 +580,7 @@
   function moreSheet() {
     var dev = ME && ME.role === "developer", d = document.createElement("div"); d.className = "dlg msh";
     d.innerHTML = '<div class="in" role="dialog" aria-modal="true" aria-label="Ko\'proq">' +
-      (dev ? '<a href="#/reports">' + ic("flag", 22) + "Shikoyatlar" + (NAVC.reports ? ' <span class="b warn" style="margin-left:auto">' + num(NAVC.reports) + "</span>" : "") + "</a>" : "") + '<a href="#/revenue">' + ic("money", 22) + "Daromad</a>" +
+      (dev ? '<a href="#/reports">' + ic("flag", 22) + "Shikoyatlar" + (NAVC.reports ? ' <span class="b warn" style="margin-left:auto">' + num(NAVC.reports) + "</span>" : "") + "</a>" : "") + '<a href="#/reels">' + ic("reel", 22) + "Reels" + (NAVC.reels ? ' <span class="b warn" style="margin-left:auto">' + num(NAVC.reels) + "</span>" : "") + '</a><a href="#/revenue">' + ic("money", 22) + "Daromad</a>" +
       '<button type="button" data-m="theme">' + ic(theme() === "dark" ? "sun" : "moon", 22) + (theme() === "dark" ? "Kunduzgi rejim" : "Tungi rejim") + "</button>" +
       '<button type="button" data-m="out" class="red">' + ic("out", 22) + "Chiqish</button></div>";
     document.body.appendChild(d);
@@ -912,6 +914,124 @@
       '<div class="name">' + esc(l.title) + '</div><div class="meta">' + esc([l.address, l.city].filter(Boolean).join(", ")) + "</div>" + (l.details ? '<div class="meta">' + esc(l.details) + "</div>" : "") + "</div></article>" +
       kStrip(l) + '<div class="kacts">' + kActs(l) + "</div></div>";
   }
+  /* ---------- Reels (app_update_44) ---------- */
+  var RHOST = "https://video.kaleet.uz/", RQ = { s: "review" }, RROWS = {}, RCFG = {};
+  var RST = { review: ["Tasdiq kutyapti", "warn"], checking: ["AI ko'ryapti", "mut"], live: ["Faol", "ok"], rejected: ["Rad etilgan", "bad"], hidden: ["Berkitilgan", "mut"] };
+  var RCK = [["property", "Ko'chmas mulk", "Ko'chmas mulk emas"], ["safe", "Nomaqbul narsa yo'q", "Nomaqbul narsa bor"], ["clean", "Raqam, havola, belgi yo'q", "Raqam, havola yoki belgi bor"], ["matches", "E'longa mos", "E'longa mos emas"]];
+  var RWHY = ["Videoda telefon raqami yoki havola bor", "Video ko'chmas mulk haqida emas", "Boshqa ilova yoki kanal belgisi bor", "Video e'longa mos emas", "Nomaqbul kontent", "Video juda qorong'i yoki tushunarsiz"];
+  function rTime(ms) { var t = Math.round(ms / 1000); return Math.floor(t / 60) + ":" + ("0" + t % 60).slice(-2) }
+  function rAi(x) {
+    if (!x.verdict) return x.status === "checking" ? '<span class="b mut">AI: tekshirilmoqda</span>' : "";
+    var v = AIV[x.verdict]; return '<span class="b ' + v[0] + '">' + v[1] + (x.confidence != null && x.verdict !== "error" ? " · " + x.confidence + "%" : "") + "</span>";
+  }
+  function rActs(x, big) {
+    var c = big ? "" : " sm", b = function (st, cls, icn, t) { return '<button class="btn ' + cls + c + '" type="button" data-reel="' + st + '" data-id="' + x.id + '">' + ic(icn, 18) + t + "</button>" };
+    if (x.status === "review" || x.status === "checking") return b("rejected", "bad", "x", "Rad etish") + b("live", "okb", "check", "Tasdiqlash");
+    if (x.status === "live") return b("hidden", "soft", "eye", "Berkitish") + b("rejected", "bad", "x", "Rad etish");
+    return b("live", "okb", "check", "Faollashtirish");
+  }
+  function rCard(x) {
+    var w = (x.reasons || []);
+    return '<div class="kitem rl"><article class="card" data-ropen="' + x.id + '"><div class="pic" style="background-image:url(\'' + esc(RHOST + x.cover) + '\')"><span class="rlp">' + ic("reel", 22) + '</span><span class="rlt">' + rTime(x.ms) + '</span><div class="rlb"><b>' + kPrice(x) + "</b><span>" + esc(x.title) + "</span><small>" + esc(x.address) + "</small></div></div></article>" +
+      '<div class="kstrip">' + (x.status === "review" ? "" : badge(RST, x.status)) + rAi(x) + '<span style="flex:1"></span><span class="no">' + ago(x.created_at) + "</span></div>" +
+      (w.length && x.status === "review" ? '<div class="kai">' + ic("alert", 16) + "<span>" + w.map(esc).join(" · ") + "</span></div>" : "") +
+      (x.note ? '<div class="kmn">' + esc(x.note) + "</div>" : "") + '<div class="kacts">' + rActs(x) + "</div></div>";
+  }
+  /* Boshqa bo'limda turganda ham menyuda navbat soni ko'rinsin */
+  function reelCount() {
+    rpc("admin_reels").then(function (r) { NAVC.reels = r.counts && r.counts.review || 0; var a = $('.nav a[data-oid="reels"]'); if (NAVC.reels && a && !$(".cnt", a)) a.insertAdjacentHTML("beforeend", '<span class="cnt">' + num(NAVC.reels) + "</span>") }).catch(function () {});
+  }
+  function reelsPage() {
+    var p = route().params; if (p.s) RQ.s = p.s;
+    root.innerHTML = shell("reels", header("Reels", "Yuklanmoqda…", '<button class="btn soft" type="button" data-rcfg="1">' + ic("shield", 18) + "Sozlamalar</button>") +
+      '<div class="tabs" id="rt" role="group" aria-label="Reels holati"></div><div id="rg"><div class="loading">Yuklanmoqda…</div></div>');
+    loadReels();
+  }
+  function loadReels() {
+    return rpc("admin_reels", { p_status: RQ.s }).then(function (r) {
+      var c = r.counts || {}; NAVC.reels = c.review || 0; RCFG = r.cfg || {};
+      if (route().name !== "reels") return;
+      var all = 0; ["review", "checking", "live", "rejected", "hidden"].forEach(function (k) { all += c[k] || 0 });
+      $(".hd p").textContent = "Jami " + num(all) + " ta video" + (RCFG.mode === "auto" ? " · toza videolar o'zi chiqadi" : " · har birini siz tasdiqlaysiz");
+      $("#rt").innerHTML = [["review", "Tasdiq kutyapti"], ["checking", "AI ko'ryapti"], ["live", "Faol"], ["rejected", "Rad etilgan"], ["hidden", "Berkitilgan"], ["all", "Hammasi"]].map(function (x) {
+        var n = x[0] === "all" ? all : c[x[0]] || 0;
+        return '<button type="button" class="tab' + (RQ.s === x[0] ? " on" : "") + '" data-rtab="' + x[0] + '" aria-pressed="' + (RQ.s === x[0]) + '">' + x[1] + ' <span class="b ' + (x[0] === "review" && n ? "warn" : "mut") + '" style="height:22px">' + num(n) + "</span></button>";
+      }).join("");
+      var a = r.items || []; RROWS = {}; a.forEach(function (x) { RROWS[x.id] = x });
+      $("#rg").innerHTML = a.length ? '<div class="kgrid rgrid">' + a.map(rCard).join("") + "</div>" : '<div class="card empty">' + (RQ.s === "review" ? "Tasdiq kutayotgan Reels yo'q" : "Bu yerda hozircha Reels yo'q") + "</div>";
+    }).catch(function (e) { if (route().name === "reels") $("#rg").innerHTML = '<div class="card empty">' + esc(errText(e)) + "</div>" });
+  }
+  function openReel(id) {
+    var x = RROWS[id]; if (!x) return; closeListing();
+    var ck = x.checks || {}, w = x.reasons || [], d = document.createElement("div"); d.className = "dw";
+    function kv(k, v) { return "<div><span>" + k + "</span><b>" + v + "</b></div>" }
+    var ai = '<div class="dbox dai"><h4>AI xulosasi</h4><div class="daih">' + (rAi(x) || '<span class="b mut">AI tekshirmagan</span>') + (x.checked_at ? '<small class="mut">' + dt(x.checked_at) + "</small>" : "") + "</div>" +
+      (x.verdict === "error" ? "<p>AI videoni tekshira olmadi. O'zingiz ko'rib qaror qiling.</p>" : w.length ? '<ul class="daiw">' + w.map(function (y) { return "<li>" + esc(y) + "</li>" }).join("") + "</ul>" : x.verdict === "ok" ? '<p style="margin-bottom:8px">Muammo topilmadi.</p>' : "") +
+      '<div class="daic">' + RCK.filter(function (c) { return c[0] in ck }).map(function (c) { return '<span class="' + (ck[c[0]] ? "y" : "n") + '">' + ic(ck[c[0]] ? "check" : "x", 14) + esc(ck[c[0]] ? c[1] : c[2]) + "</span>" }).join("") + "</div>" +
+      (ck.speech ? '<p><span class="mut">Videoda aytilgani:</span> ' + esc(ck.speech) + "</p>" : "") + "</div>";
+    d.innerHTML = '<div class="dwb" data-dwx="1"></div><div class="dwp rdw" role="dialog" aria-modal="true" aria-label="Reels № ' + id + '"><div class="dapp"><div class="rvid"><video src="' + esc(RHOST + x.video) + '" poster="' + esc(RHOST + x.cover) + '" controls playsinline loop preload="metadata"></video><button class="dbk" type="button" data-dwx="1" aria-label="Yopish">' + ic("left", 26) + "</button></div></div>" +
+      '<div class="dside"><div class="dshd"><span class="no">Reels № ' + id + "</span>" + badge(RST, x.status) + '<span style="flex:1"></span><button class="ib" type="button" data-dwx="1" aria-label="Yopish">' + ic("x", 20) + "</button></div>" +
+      '<div class="dacts">' + rActs(x, true) + "</div>" + (x.note ? '<div class="dbox"><h4>Rad etish sababi</h4><p>' + esc(x.note) + "</p></div>" : "") + ai +
+      '<div class="dbox"><h4>Biriktirilgan e\'lon</h4><div class="dkv">' + kv("E'lon", '<a class="link" href="#/listings?s=all&q=' + x.listing_id + '">№ ' + x.listing_id + "</a>") + kv("Narxi", kPrice(x)) + kv("Nomi", esc(x.title)) + kv("Manzil", esc(x.address)) + kv("Holati", badge(LST, x.listing_status)) + "</div>" +
+      (x.listing_status !== "active" ? '<p class="mut" style="margin-top:8px;font-size:13px">E\'lon faol bo\'lmaguncha video lentada ko\'rinmaydi.</p>' : "") + "</div>" +
+      '<div class="dbox"><h4>Joylagan</h4><a class="downer" href="#/user/' + esc(x.owner_id) + '">' + av("ua", x.owner_id, x.owner_name) + "<span><b>" + esc(x.owner_name || "—") + "</b><small>" + dt(x.created_at) + " · " + rTime(x.ms) + (x.bytes ? " · " + (x.bytes / 1048576).toFixed(1).replace(".", ",") + " MB" : "") + "</small></span>" + ic("right", 18) + "</a></div></div>" +
+      '<div class="dbar"><div class="dbt"><span class="no">Reels № ' + id + "</span>" + rAi(x) + '</div><div class="dbb">' + rActs(x, true) + "</div></div></div>";
+    document.body.appendChild(d); DW = { el: d, id: "r" + id }; document.body.classList.add("dwon");
+    requestAnimationFrame(function () { d.classList.add("open"); var v = $("video", d); if (v && v.play) { var q = v.play(); if (q && q.catch) q.catch(function () {}) } });
+  }
+  function reelSet(id, st, note) {
+    return rpc("admin_reel_set", { p_id: +id, p_status: st, p_note: note || null }).then(function () {
+      closeListing(); toast(st === "live" ? "Tasdiqlandi. Reels lentaga chiqdi." : st === "hidden" ? "Berkitildi." : "Rad etildi."); loadReels();
+    }).catch(function (e) { toast(errText(e)) });
+  }
+  function reelReject(id) {
+    var x = RROWS[id] || {}, d = document.createElement("div"); d.className = "dlg";
+    d.innerHTML = '<form class="in" role="dialog" aria-modal="true" aria-labelledby="rr-t" novalidate><h2 id="rr-t">Reels\'ni rad etish</h2><p>Sababni foydalanuvchi ko\'radi.</p><div class="chips wr">' +
+      RWHY.map(function (t) { return '<button type="button" class="chip sm" data-w="' + esc(t) + '">' + esc(t) + "</button>" }).join("") + '</div><label class="field">Sabab<textarea maxlength="500" placeholder="Sababni tanlang yoki yozing">' + esc(x.ai_note || "") + "</textarea></label>" +
+      '<div class="acts"><button class="btn soft" type="button" data-x="0">Bekor qilish</button><button class="btn bad" type="submit">Rad etish</button></div></form>';
+    document.body.appendChild(d);
+    var ta = $("textarea", d);
+    function close() { d.remove(); document.removeEventListener("keydown", key) }
+    function key(e) { if (e.key === "Escape") close() }
+    document.addEventListener("keydown", key);
+    d.addEventListener("click", function (e) {
+      if (e.target === d || e.target.closest('[data-x="0"]')) return close();
+      var c = e.target.closest("[data-w]"); if (c) { $$(".chip", d).forEach(function (y) { y.classList.toggle("on", y === c) }); ta.value = c.dataset.w }
+    });
+    $("form", d).addEventListener("submit", function (e) { e.preventDefault(); var v = ta.value.trim(); if (!v) { ta.focus(); return } close(); reelSet(id, "rejected", v) });
+  }
+  function reelCfg() {
+    var c = RCFG, dev = ME && ME.role === "developer", d = document.createElement("div"); d.className = "dlg";
+    var sw = function (k, on, t, sub) { return '<div class="aisw"><span><b>' + t + "</b><small>" + sub + '</small></span><button type="button" class="sw' + (on ? " on" : "") + '" role="switch" aria-checked="' + !!on + '" data-k="' + k + '" aria-label="' + esc(t) + '"' + (dev ? "" : " disabled") + "><i></i></button></div>" };
+    d.innerHTML = '<form class="in" role="dialog" aria-modal="true" aria-labelledby="rc-t" novalidate><h2 id="rc-t">Reels sozlamalari</h2><p>Gemini har bir videoni ovozi bilan tekshiradi. AI javob bermasa ham video o\'zi chiqib ketmaydi.</p>' +
+      sw("enabled", c.enabled, "Reels joylash", "O'chirilsa, yangi video qabul qilinmaydi. Eskilari qoladi") +
+      sw("mode", c.mode === "auto", "Avtomatik tasdiqlash", "Ishonchli videolar darhol faol bo'ladi, aniq qoidabuzarlik rad etiladi. Sizga faqat shubhalilari keladi") +
+      '<div class="rm2"><label class="field">Bepul Reels soni<input name="free" type="number" min="0" max="100" value="' + esc(c.free) + '"' + (dev ? "" : " disabled") + '></label><label class="field">AI kunlik chegarasi<input name="daily" type="number" min="0" max="5000" value="' + esc(c.daily) + '"' + (dev ? "" : " disabled") + '></label></div><div class="err" role="alert" hidden></div>' +
+      '<div class="acts"><button class="btn soft" type="button" data-x="0">Yopish</button>' + (dev ? '<button class="btn pri" type="submit">Saqlash</button>' : "") + "</div></form>";
+    document.body.appendChild(d);
+    var f = $("form", d);
+    function close() { d.remove(); document.removeEventListener("keydown", key) }
+    function key(e) { if (e.key === "Escape") close() }
+    document.addEventListener("keydown", key);
+    d.addEventListener("click", function (e) {
+      if (e.target === d || e.target.closest('[data-x="0"]')) return close();
+      var b = e.target.closest(".sw[data-k]"); if (b && !b.disabled) { var on = !b.classList.contains("on"); b.classList.toggle("on", on); b.setAttribute("aria-checked", on) }
+    });
+    f.addEventListener("submit", function (e) {
+      e.preventDefault(); var on = function (k) { return $('.sw[data-k="' + k + '"]', f).classList.contains("on") }, n = function (v, z) { return v === "" ? z : +v };
+      rpc("admin_reels_save", { p: { enabled: on("enabled"), mode: on("mode") ? "auto" : "advise", free: n(f.free.value, c.free), daily: n(f.daily.value, c.daily) } }).then(function () { close(); toast("Saqlandi."); loadReels() })
+        .catch(function (x) { var er = $(".err", f); er.hidden = false; er.textContent = errText(x) });
+    });
+  }
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest("[data-rtab],[data-ropen],[data-reel],[data-rcfg]"); if (!t) return;
+    var d = t.dataset;
+    if (d.rtab) { RQ.s = d.rtab; loadReels() }
+    else if (d.rcfg) reelCfg();
+    else if (d.reel) { if (d.reel === "rejected") reelReject(d.id); else { t.disabled = true; reelSet(d.id, d.reel).then(function () { t.disabled = false }) } }
+    else openReel(d.ropen);
+  });
+
   /* ---------- AI moderatsiya (app_update_43) ---------- */
   var AIV = { ok: ["ok", "AI: ishonchli"], warn: ["warn", "AI: shubhali"], bad: ["bad", "AI: qoidabuzar"], error: ["mut", "AI: xato"] };
   function aiBadge(a, st) {
@@ -2067,6 +2187,7 @@
     if (r.name === "users") p = loadUsers();
     else if (r.name === "listings") p = loadListings();
     else if (r.name === "reports") p = loadReports();
+    else if (r.name === "reels") p = loadReels();
     else if (r.name === "ads") { adsPage(true); return }
     else if (r.name === "user") { userPage(r.id); return }
     else { render(); return }                       /* statistika, daromad, adminlar — sahifa to'liq qayta chiziladi */
@@ -2517,6 +2638,7 @@
     if (path === "/users") return { name: "users", params: params };
     if ((m = path.match(/^\/user\/([0-9a-f-]{36})$/))) return { name: "user", id: m[1], params: params };
     if (path === "/listings") return { name: "listings", params: params };
+    if (path === "/reels") return { name: "reels", params: params };
     if (path === "/reports") return { name: "reports", params: params };
     if (path === "/admins") return { name: "admins", params: params };
     if (path === "/revenue") return { name: "revenue", params: params };
@@ -2535,13 +2657,13 @@
       root.innerHTML = '<div class="loading">Yuklanmoqda…</div>';
       rpc("admin_me").then(function (me) {
         if (!me) { signOut(true); return }
-        ME = me; rpc("admin_stats").then(setNavCounts).catch(function () {}).then(render);
+        ME = me; rpc("admin_stats").then(setNavCounts).catch(function () {}).then(render); reelCount();
       }).catch(function (e) { if (S) root.innerHTML = '<div class="loading">' + esc(errText(e)) + '<br><br><button class="btn" type="button" data-act="logout">Chiqish</button></div>' });
       return;
     }
     if (r.name === "login") { location.hash = "#/"; return }
     window.scrollTo(0, 0);
-    ({ stats: statsPage, users: usersPage, listings: listingsPage, reports: reportsPage, admins: adminsPage, revenue: revenuePage, roadmap: roadmapPage, ads: adsPage, post: postPage, prices: pricesPage }[r.name] || function () { userPage(r.id) })();
+    ({ stats: statsPage, users: usersPage, listings: listingsPage, reports: reportsPage, reels: reelsPage, admins: adminsPage, revenue: revenuePage, roadmap: roadmapPage, ads: adsPage, post: postPage, prices: pricesPage }[r.name] || function () { userPage(r.id) })();
   }
   window.addEventListener("hashchange", render);
   render();
