@@ -94,7 +94,7 @@
   var RST = { "new": ["Yangi", "warn"], in_progress: ["Ko'rib chiqilmoqda", "acc"], resolved: ["Hal qilingan", "ok"], dismissed: ["Asossiz", "mut"] };
   var ACT = {
     listing_ai_approved: "AI avtomatik tasdiqladi", listing_ai_rejected: "AI avtomatik rad etdi", ai_mod_settings: "AI moderatsiya sozlamalari",
-    product_grant: "Paket/tarif berildi", role_changed: "Foydalanuvchi turi o'zgartirildi",
+    product_grant: "Paket/tarif berildi", notif_text: "Xabar matni o'zgartirildi", notif_send: "Xabar yuborildi", role_changed: "Foydalanuvchi turi o'zgartirildi",
     user_blocked: "Bloklandi", user_unblocked: "Blokdan chiqarildi", user_warned: "Ogohlantirish berildi", note_added: "Izoh qo'shildi",
     listing_active: "E'lon faollashtirildi", listing_rejected: "E'lon rad etildi", listing_archived: "E'lon arxivlandi", listing_pending: "E'lon moderatsiyaga qaytarildi",
     report_resolved: "Shikoyat hal qilindi", report_dismissed: "Shikoyat asossiz deb topildi", report_in_progress: "Shikoyat ko'rib chiqilmoqda", report_new: "Shikoyat qayta ochildi",
@@ -110,6 +110,7 @@
     users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5c1.9.6 3.1 2.6 3.5 5.5"/>',
     home: '<path d="M3 10.5 12 3l9 7.5M5 9v11h14V9M10 20v-6h4v6"/>',
     reel: '<rect x="4" y="3.6" width="16" height="16.8" rx="4.8"/><path d="M10.2 8.7v6.6l5.3-3.3z"/>',
+    bell: '<path d="M6 9.5a6 6 0 0 1 12 0c0 5 2 6.5 2 6.5H4s2-1.500 2-6.500z"/><path d="M10 19.500a2.200 2.200 0 0 0 4 0"/>',
     flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>', shield: '<path d="M12 3 4 6v6c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/>',
     out: '<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>',
@@ -306,7 +307,7 @@
       '<nav class="nav" aria-label="Asosiy menyu">' +
       ordSort("nav", [["stats", "#/", "stats", "Statistika"], ["users", "#/users", "users", "Foydalanuvchilar"],
         ["listings", "#/listings", "home", "E'lonlar", (NAVC.pending || 0) + (NAVC.review || 0)], ["reels", "#/reels", "reel", "Reels", NAVC.reels], ["post", "#/post", "plus", "E'lon qo'shish"], ["reports", "#/reports", "flag", "Shikoyatlar", NAVC.reports],
-        ["revenue", "#/revenue", "money", "Daromad"]].concat(dev ? [["prices", "#/prices", "tag", "Narxlar"], ["ads", "#/ads", "ads", "Reklama"], ["roadmap", "#/roadmap", "map", "Roadmap"], ["admins", "#/admins", "shield", "Adminlar"]] : []))
+        ["revenue", "#/revenue", "money", "Daromad"]].concat(dev ? [["prices", "#/prices", "tag", "Narxlar"], ["msgs", "#/msgs", "bell", "Xabarlar"], ["ads", "#/ads", "ads", "Reklama"], ["roadmap", "#/roadmap", "map", "Roadmap"], ["admins", "#/admins", "shield", "Adminlar"]] : []))
         .map(function (x) { return a(x[0], x[1], x[2], x[3], x[4]) }).join("") +
       '<button type="button" class="navord ordb" data-ord="nav" aria-label="Menyu tartibini o\'zgartirish">' + ic("sort", 18) + "<span>Tartibni o'zgartirish</span></button></nav>" +
       '<div class="me">' + av("av", "", ME && (ME.name || ME.login)) + '<span class="who"><b>' + esc(ME && (ME.name || ME.login) || "") +
@@ -580,7 +581,7 @@
   function moreSheet() {
     var dev = ME && ME.role === "developer", d = document.createElement("div"); d.className = "dlg msh";
     d.innerHTML = '<div class="in" role="dialog" aria-modal="true" aria-label="Ko\'proq">' +
-      (dev ? '<a href="#/reports">' + ic("flag", 22) + "Shikoyatlar" + (NAVC.reports ? ' <span class="b warn" style="margin-left:auto">' + num(NAVC.reports) + "</span>" : "") + "</a>" : "") + '<a href="#/reels">' + ic("reel", 22) + "Reels" + (NAVC.reels ? ' <span class="b warn" style="margin-left:auto">' + num(NAVC.reels) + "</span>" : "") + '</a><a href="#/revenue">' + ic("money", 22) + "Daromad</a>" +
+      (dev ? '<a href="#/reports">' + ic("flag", 22) + "Shikoyatlar" + (NAVC.reports ? ' <span class="b warn" style="margin-left:auto">' + num(NAVC.reports) + "</span>" : "") + "</a>" : "") + '<a href="#/reels">' + ic("reel", 22) + "Reels" + (NAVC.reels ? ' <span class="b warn" style="margin-left:auto">' + num(NAVC.reels) + "</span>" : "") + '</a><a href="#/revenue">' + ic("money", 22) + "Daromad</a>" + (dev ? '<a href="#/msgs">' + ic("bell", 22) + "Xabarlar</a>" : "") +
       '<button type="button" data-m="theme">' + ic(theme() === "dark" ? "sun" : "moon", 22) + (theme() === "dark" ? "Kunduzgi rejim" : "Tungi rejim") + "</button>" +
       '<button type="button" data-m="out" class="red">' + ic("out", 22) + "Chiqish</button></div>";
     document.body.appendChild(d);
@@ -618,6 +619,119 @@
     });
   }
 
+
+  /* ---------- Xabarlar: matnlar va qo'lda yuborish (app_update_50, faqat dasturchi) ---------- */
+  var MG = [["Sotuv", "Reklama va tarifga undaydi", ["promo_top", "promo_wallet", "service_soon", "service_end", "service_soon_plan", "paid"]],
+    ["E'lon holati", "Moderatsiya natijasi", ["approved", "rejected", "rejected0", "hidden", "deleted"]],
+    ["Xaridorga", "Saqlangan e'lon, qidiruv va obunalar", ["price_drop", "search_match", "follow_new", "fav_sold", "fav_rented", "fav_closed"]],
+    ["Reels", "Video tekshiruvi", ["reel_live", "reel_wait", "reel_rejected"]],
+    ["E'lon muddati", "Reklamasiz e'lon tugashi", ["term_soon", "term_soon_rent", "term_soon_many", "term_end", "term_end_many"]],
+    ["Hisob", "Shikoyat, blok va statistika", ["report_done", "report_dismissed", "unblocked", "weekly"]]];
+  var MN = { promo_top: "E'lon tasdiqlangach ertasiga, reklamasi bo'lmasa", promo_wallet: "Hamyonda 3 kundan beri pul turibdi", service_soon: "Reklama 24 soat ichida tugaydi", service_end: "Reklama tugadi",
+    service_soon_plan: "Tarif tugashiga 3 kun qoldi", paid: "To'lov o'tdi", approved: "E'lon tasdiqlandi", rejected: "Rad etildi, sababi bor", rejected0: "Rad etildi, sababsiz", hidden: "Moderator berkitdi", deleted: "Admin o'chirdi",
+    price_drop: "Saqlangan e'lon arzonladi", search_match: "Saqlangan qidiruvga mos e'lon", follow_new: "Obuna bo'lgan sotuvchi e'lon joyladi", fav_sold: "Saqlangan e'lon sotildi", fav_rented: "Saqlangan e'lon ijaraga berildi", fav_closed: "Saqlangan e'lon yopildi",
+    reel_live: "Reels lentaga chiqdi", reel_wait: "Reels tasdiqlandi, e'lon kutilmoqda", reel_rejected: "Reels rad etildi", term_soon: "Tugashiga 3 kun, sotuv", term_soon_rent: "Tugashiga 3 kun, ijara", term_soon_many: "Bir nechta e'lon tugayapti",
+    term_end: "Muddati tugadi", term_end_many: "Bir nechta e'lon muddati tugadi", report_done: "Shikoyat bo'yicha chora ko'rildi", report_dismissed: "Shikoyat asossiz chiqdi", unblocked: "Blokdan chiqarildi", weekly: "Haftalik statistika" };
+  var MT = { elon: ["E'lon nomi", "“3 xonali kvartira”"], sabab: ["Sabab", "Rasm boshqa uyniki"], eski_narx: ["Eski narx", "$78 000"], yangi_narx: ["Yangi narx", "$72 000"], xizmat: ["Xizmat", "TOP · 7 kun"], korishlar: ["Ko'rishlar", "148"], qongiroqlar: ["Qo'ng'iroqlar", "12"],
+    soni: ["Soni", "3"], kun: ["Kun", "3"], qidiruv: ["Qidiruv", "Yunusobod, 3 xona"], sotuvchi: ["Sotuvchi", "Jasur"], narx: ["Narx", "$78 000"], summa: ["Summa", "60 000"] };
+  var MO = [["", "Hech narsa ochilmaydi"], ["promo", "Reklama"], ["plans", "Rieltor tariflari"], ["wallet", "Hamyon"], ["post", "E'lon joylash"], ["ads", "Mening e'lonlarim"], ["saved", "Saqlanganlar"]];
+  var MA = { all: "Hamma", owner: "Mulk egalari", realtor: "Rieltorlar", buyer: "Xaridorlar" }, MD = null;
+  function mfill(t, key) { return String(t || "").replace(/\{(\w+)\}/g, function (m, k) { return k === "xizmat" && /_plan$/.test(key || "") ? "Rieltor Pro" : MT[k] ? MT[k][1] : m }) }
+  function mpush(h, p, btn, key) {
+    return '<div class="mpv"><img src="icon-180.png" alt=""><div><b>' + (esc(mfill(h, key)) || '<span class="mut">Sarlavha</span>') + "</b><p>" + (esc(mfill(p, key)) || '<span class="mut">Matn</span>') + "</p>" + (btn ? '<span class="mbt">' + esc(btn) + "</span>" : "") + "</div><small>hozir</small></div>";
+  }
+  function merr(e) {
+    var c = (e && ((e.code || "") + "|" + (e.message || ""))) || "", F = { uz_h: "O'zbekcha sarlavha", uz_p: "O'zbekcha matn", ru_h: "Ruscha sarlavha", ru_p: "Ruscha matn", btn: "Tugma yozuvi (ikkala tilda)", btn_uz: "O'zbekcha tugma", btn_ru: "Ruscha tugma", open: "Tugma ochadigan sahifa" }, m;
+    if ((m = c.match(/empty:(\w+)/))) return (F[m[1]] || "Maydon") + " bo'sh qolgan.";
+    if ((m = c.match(/long:(\w+)/))) return (F[m[1]] || "Matn") + " juda uzun.";
+    if ((m = c.match(/token:([^|]*)/))) return "{" + m[1].trim() + "} bu xabarda ishlamaydi. Faqat pastdagi tugmalardan foydalaning.";
+    if (/brace:/.test(c)) return "Matnda yopilmagan { } qavs qolgan.";
+    if (/no_user/.test(c)) return "Bunday Kaleet ID topilmadi.";
+    if (/old_app/.test(c)) return "Bu odamning telefonida ilovaning eski versiyasi. Yangi xabar faqat 2.0 va undan yangisida ko'rinadi.";
+    if (/repeat/.test(c)) return "Xuddi shu xabar hozirgina yuborilgan. Takror yuborilmadi.";
+    if (/admin_notif/.test(c)) return "Bazada bu funksiya yo'q (supabase/app_update_50.sql).";
+    return errText(e);
+  }
+  function mdraw() {
+    var by = {}; (MD.texts || []).forEach(function (t) { by[t.key] = t });
+    $("#msb").innerHTML = MG.map(function (g) {
+      return '<section class="card flush"><div class="msh2"><h2>' + esc(g[0]) + '</h2><span class="mut">' + esc(g[1]) + "</span></div>" + g[2].filter(function (k) { return by[k] }).map(function (k) {
+        var t = by[k], sw = k === "promo_top" || k === "promo_wallet", n = (MD.n30 || {})[k] || 0;
+        return '<div class="msr' + (t.enabled ? "" : " off") + '"><button type="button" class="msx" data-medit="' + k + '"><small>' + esc(MN[k] || k) + (t.updated_at ? ' <span class="b acc">O\'zgartirilgan</span>' : "") + (t.enabled ? "" : ' <span class="b mut">O\'chiq</span>') + "</small><b>" + esc(mfill(t.uz_h, k)) + "</b><p>" + esc(mfill(t.uz_p, k)) + "</p></button>" +
+          (n ? '<span class="msn" title="Oxirgi 30 kunda">' + num(n) + "<small>30 kunda</small></span>" : "") +
+          (sw ? '<button type="button" class="sw' + (t.enabled ? " on" : "") + '" role="switch" aria-checked="' + !!t.enabled + '" aria-label="' + esc(MN[k]) + '" data-msw="' + k + '"><i></i></button>' : "") + "</div>" }).join("") + "</section>" }).join("") +
+      '<section class="card flush"><div class="msh2"><h2>Qo\'lda yuborilganlar</h2><span class="mut">Oxirgi 20 tasi</span></div>' + ((MD.sends || []).length ? MD.sends.map(function (x) {
+        return '<div class="msr"><div class="msx"><small>' + dt(x.at) + " · " + esc(MA[x.aud] || x.aud) + " · " + (x.imp ? "Muhim" : "Taklif") + "</small><b>" + esc(x.data.uz_h) + "</b><p>" + esc(x.data.uz_p) + '</p></div><span class="msn">' + num(x.n) + "<small>kishiga</small></span></div>" }).join("") : '<div class="empty">Hali yuborilmagan</div>') + "</section>" +
+      '<p class="mut" style="font-size:13px;margin:12px 4px 0">Matn saqlangach darhol ishlaydi: telefonga keladigan push ham, ilovadagi Xabarlar bo\'limi ham yangilanadi. Yangi build kerak emas.</p>';
+  }
+  function msgsPage() {
+    root.innerHTML = shell("msgs", header("Xabarlar", "Foydalanuvchiga boradigan matnlar", '<button type="button" class="btn pri" data-mnew>' + ic("plus", 18) + "Yangi xabar</button>") + '<div id="msb"><div class="card empty">Yuklanmoqda…</div></div>');
+    rpc("admin_notif").then(function (d) { if (route().name === "msgs") { MD = d; mdraw() } }).catch(function (e) { if (route().name === "msgs") $("#msb").innerHTML = '<div class="card empty">' + esc(merr(e)) + "</div>" });
+  }
+  /* Matn oynasi: k bo'lsa mavjud xabar, bo'lmasa yangi xabar */
+  function msgDlg(k) {
+    var t = k ? MD.texts.find(function (x) { return x.key === k }) : null, st = { lang: "uz", aud: "all", imp: false, open: "", reach: null }, d = document.createElement("div"), last = null;
+    ["uz_h", "uz_p", "ru_h", "ru_p", "btn_uz", "btn_ru"].forEach(function (f) { st[f] = t ? t[f] : "" });
+    var hasBtn = t ? !!t.btn_uz : true; d.className = "dlg";
+    function cnt(f, m) { var n = st[f].length; return '<i class="mct' + (n > m ? " bad" : "") + '" data-c="' + f + '">' + n + "/" + m + "</i>" }
+    function chips(name, a, on) { return '<div class="chips wr" role="group" aria-label="' + name + '">' + a.map(function (x) { return '<button type="button" class="chip sm' + (on === x[0] ? " on" : "") + '" aria-pressed="' + (on === x[0]) + '" data-' + name + '="' + x[0] + '">' + esc(x[1]) + "</button>" }).join("") + "</div>" }
+    function reach() {
+      return st.reach ? "<b>" + num(st.reach.users) + "</b> kishi ilovada ko'radi · <b>" + num(st.reach.push) + "</b> kishiga push boradi" : "Hisoblanmoqda…";
+    }
+    function draw() {
+      var L = st.lang, top = $(".in", d) ? $(".in", d).scrollTop : 0;
+      d.innerHTML = '<form class="in msd" role="dialog" aria-modal="true" aria-labelledby="ms-t" novalidate><div><h2 id="ms-t">' + (t ? esc(MN[k]) : "Yangi xabar") + "</h2>" + (t ? "" : "<p>Siz yozasiz, siz tanlagan odamlarga hozir boradi.</p>") + "</div>" +
+        '<div class="seg" role="group" aria-label="Til"><button type="button" data-l="uz" class="' + (L === "uz" ? "on" : "") + '" aria-pressed="' + (L === "uz") + '">O\'zbekcha</button><button type="button" data-l="ru" class="' + (L === "ru" ? "on" : "") + '" aria-pressed="' + (L === "ru") + '">Ruscha</button></div>' +
+        '<div id="mpw">' + mpush(st[L + "_h"], st[L + "_p"], st["btn_" + L], k) + "</div>" +
+        '<label class="field"><span class="mlb">Sarlavha' + cnt(L + "_h", 70) + '</span><input data-f="' + L + '_h" value="' + esc(st[L + "_h"]) + '" placeholder="' + (L === "uz" ? "E'loningiz tepada tursin!" : "Пусть ваше объявление будет сверху!") + '"></label>' +
+        '<label class="field"><span class="mlb">Matn' + cnt(L + "_p", 220) + '</span><textarea data-f="' + L + '_p" rows="3" placeholder="' + (L === "uz" ? "Bitta aniq foyda yozing" : "Напишите одну понятную выгоду") + '">' + esc(st[L + "_p"]) + "</textarea></label>" +
+        (t && t.tokens.length ? '<div class="field">O\'zi to\'ldiriladi<div class="chips wr">' + t.tokens.map(function (x) { return '<button type="button" class="chip sm" data-tok="' + x + '">+ ' + esc((MT[x] || [x])[0]) + "</button>" }).join("") + "</div></div>" : "") +
+        (hasBtn ? '<label class="field"><span class="mlb">Tugma' + (t ? "" : " (ixtiyoriy)") + cnt("btn_" + L, 26) + '</span><input data-f="btn_' + L + '" value="' + esc(st["btn_" + L]) + '" placeholder="' + (L === "uz" ? "Tepaga chiqarish" : "Поднять наверх") + '"></label>' : "") +
+        (t ? "" : '<div class="field">Bosilganda ochiladi' + chips("mopen", MO, st.open) + '</div><div class="field">Kimga' + chips("aud", Object.keys(MA).map(function (x) { return [x, MA[x]] }), st.aud) + '</div><div class="field">Turi' + chips("imp", [["0", "Taklif"], ["1", "Muhim xabar"]], st.imp ? "1" : "0") +
+          '<span style="font-weight:400;line-height:1.4">' + (st.imp ? "Hammaga push boradi. Faqat xizmat o'zgarishi kabi muhim gap uchun: reklama yuborilsa, Apple qoidasi buziladi." : "Push faqat «Tavsiya va takliflar»ni yoqqanlarga boradi. Bir odamga haftasiga ko'pi bilan 2 ta taklif.") + '</span></div><div class="dbox"><p id="mrc">' + reach() + "</p></div>" +
+          '<div class="mts"><label class="field">Avval o\'zingizga sinab ko\'ring<input data-f="sid" inputmode="numeric" value="' + esc(st.sid || "") + '" placeholder="Kaleet ID: 267-016-349"></label><button type="button" class="btn soft" data-x="test">Sinov</button></div>') +
+        '<p class="err" role="alert" hidden></p><div class="acts">' + (t && t.updated_at ? '<button class="btn soft" type="button" data-x="reset" style="margin-right:auto">Asliga qaytarish</button>' : "") +
+        '<button class="btn soft" type="button" data-x="0">Bekor qilish</button><button class="btn pri" type="submit">' + (t ? "Saqlash" : "Yuborish") + "</button></div></form>";
+      $(".in", d).scrollTop = top; last = null;
+    }
+    function count() { st.reach = null; var key = st.aud + st.imp; rpc("admin_notif_reach", { p_aud: st.aud, p_imp: st.imp }).then(function (r) { if (key !== st.aud + st.imp) return; st.reach = r; var e = $("#mrc", d); if (e) e.innerHTML = reach() }).catch(function () { var e = $("#mrc", d); if (e) e.textContent = "Sonini hisoblab bo'lmadi" }) }
+    function body(x) { var o = {}; ["uz_h", "uz_p", "ru_h", "ru_p", "btn_uz", "btn_ru"].forEach(function (f) { o[f] = st[f].trim() }); if (!t) { o.open = st.open; o.aud = st.aud; o.imp = st.imp } if (x) o.test = st.sid || ""; return o }
+    function bad(e) { var m = merr(e), c = e ? e.code + " " + (e.message || "") : "", x = $(".err", d); if (/:(ru_|btn_ru)/.test(c) && st.lang !== "ru") { st.lang = "ru"; draw(); x = $(".err", d) } else if (/:(uz_|btn_uz)/.test(c) && st.lang !== "uz") { st.lang = "uz"; draw(); x = $(".err", d) } x.hidden = false; x.textContent = m; x.scrollIntoView({ block: "nearest" }) }
+    function close() { d.remove(); document.removeEventListener("keydown", esc_) }
+    function esc_(e) { if (e.key === "Escape" && !$(".dlg:not(:first-of-type)")) close() }
+    function clean() { return t ? ["uz_h", "uz_p", "ru_h", "ru_p", "btn_uz", "btn_ru"].every(function (f) { return st[f] === t[f] }) : !(st.uz_h || st.uz_p || st.ru_h || st.ru_p) }
+    draw(); document.body.appendChild(d); document.addEventListener("keydown", esc_); if (!t) count();
+    d.addEventListener("focusin", function (e) { if (e.target.dataset.f && !/^(btn|sid)/.test(e.target.dataset.f)) last = e.target });
+    d.addEventListener("input", function (e) {
+      var f = e.target.dataset.f; if (!f) return; st[f] = e.target.value; if (f === "sid") return;
+      var c = $('[data-c="' + f + '"]', d), m = /_h$/.test(f) ? 70 : /^btn/.test(f) ? 26 : 220; if (c) { c.textContent = st[f].length + "/" + m; c.classList.toggle("bad", st[f].length > m) }
+      $("#mpw", d).innerHTML = mpush(st[st.lang + "_h"], st[st.lang + "_p"], st["btn_" + st.lang], k);
+    });
+    d.addEventListener("click", function (e) {
+      if (e.target === d) { if (clean()) close(); return }
+      var b = e.target.closest("button"); if (!b) return; var x = b.dataset;
+      if (x.l) { st.lang = x.l; draw() } else if (x.aud) { st.aud = x.aud; draw(); count() } else if (x.imp) { st.imp = x.imp === "1"; draw(); count() } else if (x.mopen !== undefined) { st.open = x.mopen; draw() }
+      else if (x.tok) { var i = last || $('[data-f$="_p"]', d), a = i.selectionStart, v = i.value, z = "{" + x.tok + "}"; i.value = v.slice(0, a) + z + v.slice(i.selectionEnd); i.focus(); i.setSelectionRange(a + z.length, a + z.length); i.dispatchEvent(new Event("input", { bubbles: true })) }
+      else if (x.x === "0") close();
+      else if (x.x === "reset") ask({ title: "Asl matn qaytarilsinmi?", text: "Siz yozgan matn o'chadi, birinchi matn qaytadi.", ok: "Qaytarish" }).then(function (y) { if (y) rpc("admin_notif_save", { p_key: k, p: { reset: true } }).then(function (r) { MD = r; close(); mdraw(); toast("Asl matn qaytarildi") }).catch(bad) });
+      else if (x.x === "test") { b.disabled = true; rpc("admin_notif_send", { p: body(true) }).then(function () { b.disabled = false; toast("Sinov xabari yuborildi") }).catch(function (y) { b.disabled = false; bad(y) }) }
+    });
+    d.addEventListener("submit", function (e) {
+      e.preventDefault(); var b = $('[type="submit"]', d);
+      function go() {
+        b.disabled = true;
+        (t ? rpc("admin_notif_save", { p_key: k, p: body() }).then(function (r) { MD = r; close(); mdraw(); toast("Saqlandi. Matn darhol ishlaydi.") })
+          : rpc("admin_notif_send", { p: body() }).then(function (r) { close(); toast(num(r.n) + " kishiga yuborildi"); msgsPage() })).catch(function (y) { b.disabled = false; bad(y) });
+      }
+      if (t) return go();
+      var o = body(), miss = ["uz_h", "uz_p", "ru_h", "ru_p"].find(function (f) { return !o[f] }); if (miss) return bad({ message: "empty:" + miss });
+      ask({ title: "Xabar yuborilsinmi?", text: (st.reach ? num(st.reach.users) + " kishi ilovada ko'radi, " + num(st.reach.push) + " kishiga push boradi. " : "") + "Yuborilgan xabarni qaytarib bo'lmaydi.", ok: "Yuborish" }).then(function (y) { if (y) go() });
+    });
+  }
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest && e.target.closest("[data-medit],[data-msw],[data-mnew]"); if (!a || !MD) return;
+    if (a.dataset.medit) msgDlg(a.dataset.medit); else if (a.dataset.msw) { a.disabled = true; rpc("admin_notif_save", { p_key: a.dataset.msw, p: { enabled: !a.classList.contains("on") } }).then(function (r) { MD = r; mdraw() }).catch(function (x) { a.disabled = false; toast(merr(x)) }) } else msgDlg("");
+  });
 
   /* ---------- Narxlar: narx, chegirma, ko'rinish (faqat dasturchi) ---------- */
   var PGRP = { promo: "Reklama to'plamlari", svc: "Alohida xizmatlar", plan: "Rieltor tariflari (30 kun)", other: "Boshqa" };
@@ -2668,6 +2782,7 @@
     if ((m = path.match(/^\/user\/([0-9a-f-]{36})$/))) return { name: "user", id: m[1], params: params };
     if (path === "/listings") return { name: "listings", params: params };
     if (path === "/reels") return { name: "reels", params: params };
+    if (path === "/msgs") return { name: ME && ME.role !== "developer" ? "stats" : "msgs", params: params };
     if (path === "/reports") return { name: "reports", params: params };
     if (path === "/admins") return { name: "admins", params: params };
     if (path === "/revenue") return { name: "revenue", params: params };
@@ -2692,7 +2807,7 @@
     }
     if (r.name === "login") { location.hash = "#/"; return }
     window.scrollTo(0, 0);
-    ({ stats: statsPage, users: usersPage, listings: listingsPage, reports: reportsPage, reels: reelsPage, admins: adminsPage, revenue: revenuePage, roadmap: roadmapPage, ads: adsPage, post: postPage, prices: pricesPage }[r.name] || function () { userPage(r.id) })();
+    ({ stats: statsPage, users: usersPage, listings: listingsPage, reports: reportsPage, reels: reelsPage, admins: adminsPage, revenue: revenuePage, roadmap: roadmapPage, ads: adsPage, post: postPage, prices: pricesPage, msgs: msgsPage }[r.name] || function () { userPage(r.id) })();
   }
   window.addEventListener("hashchange", render);
   render();
