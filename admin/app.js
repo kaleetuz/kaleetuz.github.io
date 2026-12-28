@@ -94,7 +94,7 @@
   var RST = { "new": ["Yangi", "warn"], in_progress: ["Ko'rib chiqilmoqda", "acc"], resolved: ["Hal qilingan", "ok"], dismissed: ["Asossiz", "mut"] };
   var ACT = {
     listing_ai_approved: "AI avtomatik tasdiqladi", listing_ai_rejected: "AI avtomatik rad etdi", ai_mod_settings: "AI moderatsiya sozlamalari",
-    product_grant: "Paket/tarif berildi", notif_text: "Xabar matni o'zgartirildi", notif_send: "Xabar yuborildi", role_changed: "Foydalanuvchi turi o'zgartirildi",
+    product_grant: "Paket/tarif berildi", notif_text: "Xabar matni o'zgartirildi", notif_send: "Xabar yuborildi", min_ver: "Majburiy yangilash o'zgartirildi", role_changed: "Foydalanuvchi turi o'zgartirildi",
     user_blocked: "Bloklandi", user_unblocked: "Blokdan chiqarildi", user_warned: "Ogohlantirish berildi", note_added: "Izoh qo'shildi",
     listing_active: "E'lon faollashtirildi", listing_rejected: "E'lon rad etildi", listing_archived: "E'lon arxivlandi", listing_pending: "E'lon moderatsiyaga qaytarildi",
     report_resolved: "Shikoyat hal qilindi", report_dismissed: "Shikoyat asossiz deb topildi", report_in_progress: "Shikoyat ko'rib chiqilmoqda", report_new: "Shikoyat qayta ochildi",
@@ -336,8 +336,9 @@
     root.innerHTML = shell("stats", header("Statistika", "Yuklanmoqda…") + '<div class="loading">Ma\'lumotlar olinmoqda…</div>');
     var load = function () {
       return Promise.all([rpc("admin_stats"), rpc("admin_daily", { p_days: PER }), rpc("admin_sold_stats").catch(function () { return null }),
-        rpc("admin_versions", { p_days: 30 }).catch(function () { return null })]).then(function (r) {
+        rpc("admin_versions", { p_days: 30 }).catch(function () { return null }), rpc("app_min_ver").catch(function () { return undefined })]).then(function (r) {
         if (route().name !== "stats") return;
+        VMIN = r[4]; VROWS = (r[3] && r[3].rows) || [];
         setNavCounts(r[0]);
         root.innerHTML = shell("stats", statsView(r[0], r[1], r[2], r[3]));
       });
@@ -417,6 +418,25 @@
     return h;
   }
   /* Ilova versiyalari: so'nggi 30 kunda faol telefonlar (app_update_40) */
+  var VMIN, VROWS = [];
+  /* Majburiy yangilash: shundan past versiya ochilmaydi. 2.0 dan eski ilovalar bu sonni o'qimaydi (app_update_51) */
+  function minRow() {
+    if (VMIN === undefined) return "";
+    return '<div style="display:flex;align-items:center;gap:12px;margin-top:12px;padding-top:12px;border-top:1px solid var(--ln)"><div style="flex:1;min-width:0"><b style="font-weight:600;font-size:14px">Majburiy yangilash</b><p class="mut" style="margin:2px 0 0;font-size:13px">' +
+      (VMIN ? esc(VMIN) + " dan eski versiya ochilmaydi" : "O'chiq") + "</p></div>" + (ME && ME.role === "developer" ? '<button class="btn soft sm" type="button" data-minver>O\'zgartirish</button>' : "") + "</div>";
+  }
+  function minDlg() {
+    ask({ title: "Majburiy yangilash", text: "Shu versiyadan eskisi ochilmaydi, «Kaleet'ni yangilang» sahifasi chiqadi. Faqat jiddiy xatoda yoqing. O'chirish uchun bo'sh qoldiring.", input: "Eng past ruxsat etilgan versiya", single: true, max: 11, ph: "masalan, 2.1", val: VMIN || "", ok: "Saqlash" }).then(function (v) {
+      if (v === null || v === (VMIN || "")) return;
+      if (v && !/^\d{1,3}(\.\d{1,3}){1,2}$/.test(v)) { toast("Versiya 2.1 ko'rinishida yoziladi"); return }
+      if (v && vcmp(v, "2.0") <= 0) { toast("2.0 dan yuqori versiya yozing: undan eskilarida bu sahifa yo'q"); return }
+      var n = VROWS.reduce(function (a, r) { return a + (v && r.plat === "ios" && r.ver && vcmp(r.ver, "2.0") >= 0 && vcmp(r.ver, v) < 0 ? r.n : 0) }, 0);
+      (v ? ask({ title: v + " dan eskisi yopilsinmi?", text: num(n) + " ta telefon yangilamaguncha ilovani ocha olmaydi. App Store'da " + v + " hali chiqmagan bo'lsa, hech kim yopilmaydi.", ok: "Yopish", danger: true }) : Promise.resolve(true)).then(function (y) {
+        if (y) rpc("admin_min_ver_set", { p_ver: v }).then(function (r) { VMIN = r || null; toast(r ? "Majburiy yangilash yoqildi" : "Majburiy yangilash o'chirildi"); statsPage() }).catch(function (e) { toast(errText(e)) });
+      });
+    });
+  }
+  document.addEventListener("click", function (e) { if (e.target.closest && e.target.closest("[data-minver]")) minDlg() });
   function verCard(v) {
     var rows = v.rows || [], tot = 0, old = 0, mx = 1;
     rows.forEach(function (r) { tot += r.n; mx = Math.max(mx, r.n); if (r.ver && vcmp(r.ver, "1.3") < 0) old += r.n });
@@ -427,7 +447,7 @@
         return "<tr><td>" + (PLAT[r.plat] || r.plat) + " · " + (r.ver ? (vcmp(r.ver, "1.3") >= 0 ? '<b style="color:var(--kgt)">' + esc(r.ver) + "</b>" : esc(r.ver)) + (vcmp(r.ver, "1.3") < 0 ? ' <span class="mut">(eski)</span>' : "") : '<span class="mut">hali ochilmagan</span>') +
           '</td><td class="v">' + num(r.n) + '</td><td class="p">' + pct(r.n, tot) + "%</td></tr>";
       }).join("") + "</tbody></table>" : '<p class="mut" style="margin:0;font-size:14px">Hali ma\'lumot yo\'q</p>') +
-      '<p class="mut" style="margin:0;font-size:12px">«Hali ochilmagan» — versiya yozila boshlaganidan beri ilovani ochmagan telefonlar.</p></section>';
+      '<p class="mut" style="margin:0;font-size:12px">«Hali ochilmagan» — versiya yozila boshlaganidan beri ilovani ochmagan telefonlar.</p>' + minRow() + '</section>';
   }
   function vcmp(a, b) { a = String(a).split("."); b = String(b).split("."); for (var i = 0; i < Math.max(a.length, b.length); i++) { var d = (+a[i] || 0) - (+b[i] || 0); if (d) return d } return 0 }
   function kpi(l, v, s) { return '<div class="kpi"><span class="l">' + l + '</span><span class="v">' + v + "</span>" + s + "</div>" }
