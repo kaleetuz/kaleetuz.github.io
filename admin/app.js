@@ -504,7 +504,7 @@
 
   /* ---------- Pullik xizmatlar katalogi (app_update_24 bilan bir xil) ---------- */
   var PCAT = [
-    ["Reklama to'plamlari (e'longa)", [["bundle_light", "Start", "TOP 7 kun · 3 ko'tarish", 49900], ["bundle_fast", "Tez sotish", "VIP 3 kun · TOP 10 kun · 5 ko'tarish", 129900], ["bundle_turbo", "Turbo", "VIP 15 kun · TOP 30 kun · 10 ko'tarish", 359900], ["bump", "Ko'tarish", "1 marta", 10000]]],
+    ["Reklama to'plamlari (e'longa)", [["bundle_light", "Start", "TOP 7 kun · 3 ko'tarish", 49900], ["bundle_fast", "Tez sotish", "VIP 5 kun · TOP 10 kun · 5 ko'tarish", 129900], ["bundle_turbo", "Turbo", "VIP 15 kun · TOP 30 kun · 10 ko'tarish", 359900], ["bump", "Ko'tarish", "1 marta", 10000]]],
     ["Rieltor tariflari (30 kun)", [["plan_start", "Rieltor Lite", "10 ta faol e'lon · 10 ko'tarish", 79900], ["plan_pro", "Rieltor Pro", "30 ta e'lon · 30 ko'tarish · rieltor sahifasi", 179900], ["plan_agency", "Rieltor Max", "100 ta e'lon · 100 ko'tarish · sahifa + VIP hoshiya", 549900]]],
     ["Boshqa", [["slot", "Qo'shimcha e'lon joyi", "30 kun", 25000]]]];
   var PNEED = { bundle_light: 1, bundle_fast: 1, bundle_turbo: 1, bump: 1 };
