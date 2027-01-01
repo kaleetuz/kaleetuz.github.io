@@ -641,13 +641,13 @@
 
 
   /* ---------- Xabarlar: matnlar va qo'lda yuborish (app_update_50, faqat dasturchi) ---------- */
-  var MG = [["Sotuv", "Reklama va tarifga undaydi", ["promo_top", "promo_wallet", "service_soon", "service_end", "service_soon_plan", "paid"]],
+  var MG = [["Sotuv", "To'lov, reklama va tarifga undaydi", ["post_wait", "promo_top", "promo_wallet", "service_soon", "service_end", "service_soon_plan", "paid"]],
     ["E'lon holati", "Moderatsiya natijasi", ["approved", "rejected", "rejected0", "hidden", "deleted"]],
     ["Xaridorga", "Saqlangan e'lon, qidiruv va obunalar", ["price_drop", "search_match", "follow_new", "fav_sold", "fav_rented", "fav_closed"]],
     ["Reels", "Video tekshiruvi", ["reel_live", "reel_wait", "reel_rejected"]],
     ["E'lon muddati", "Reklamasiz e'lon tugashi", ["term_soon", "term_soon_rent", "term_soon_many", "term_end", "term_end_many"]],
     ["Hisob", "Shikoyat, blok va statistika", ["report_done", "report_dismissed", "unblocked", "weekly"]]];
-  var MN = { promo_top: "E'lon tasdiqlangach ertasiga, reklamasi bo'lmasa", promo_wallet: "Hamyonda 3 kundan beri pul turibdi", service_soon: "Reklama 24 soat ichida tugaydi", service_end: "Reklama tugadi",
+  var MN = { post_wait: "To'lanmay qolgan tayyor e'lon, 1 soatdan keyin", promo_top: "E'lon tasdiqlangach ertasiga, reklamasi bo'lmasa", promo_wallet: "Hamyonda 3 kundan beri pul turibdi", service_soon: "Reklama 24 soat ichida tugaydi", service_end: "Reklama tugadi",
     service_soon_plan: "Tarif tugashiga 3 kun qoldi", paid: "To'lov o'tdi", approved: "E'lon tasdiqlandi", rejected: "Rad etildi, sababi bor", rejected0: "Rad etildi, sababsiz", hidden: "Moderator berkitdi", deleted: "Admin o'chirdi",
     price_drop: "Saqlangan e'lon arzonladi", search_match: "Saqlangan qidiruvga mos e'lon", follow_new: "Obuna bo'lgan sotuvchi e'lon joyladi", fav_sold: "Saqlangan e'lon sotildi", fav_rented: "Saqlangan e'lon ijaraga berildi", fav_closed: "Saqlangan e'lon yopildi",
     reel_live: "Reels lentaga chiqdi", reel_wait: "Reels tasdiqlandi, e'lon kutilmoqda", reel_rejected: "Reels rad etildi", term_soon: "Tugashiga 3 kun, sotuv", term_soon_rent: "Tugashiga 3 kun, ijara", term_soon_many: "Bir nechta e'lon tugayapti",
