@@ -646,17 +646,18 @@
     ["Xaridorga", "Saqlangan e'lon, qidiruv va obunalar", ["price_drop", "search_match", "follow_new", "fav_sold", "fav_rented", "fav_closed"]],
     ["Reels", "Video tekshiruvi", ["reel_live", "reel_wait", "reel_rejected"]],
     ["E'lon muddati", "Reklamasiz e'lon tugashi", ["term_soon", "term_soon_rent", "term_soon_many", "term_end", "term_end_many"]],
+    ["Yutuqlar", "Rieltorlarning unvon va nishonlari", ["award_level", "award_pin"]],
     ["Hisob", "Shikoyat, blok va statistika", ["report_done", "report_dismissed", "unblocked", "weekly"]]];
   var MN = { promo_first: "2 kundan beri e'lon joylamagan ega va rieltorga", post_wait: "To'lanmay qolgan tayyor e'lon, 1 soatdan keyin", promo_top: "E'lon tasdiqlangach ertasiga, reklamasi bo'lmasa", promo_wallet: "Hamyonda 3 kundan beri pul turibdi", service_soon: "Reklama 24 soat ichida tugaydi", service_end: "Reklama tugadi",
     service_soon_plan: "Tarif tugashiga 3 kun qoldi", paid: "To'lov o'tdi", approved: "E'lon tasdiqlandi", rejected: "Rad etildi, sababi bor", rejected0: "Rad etildi, sababsiz", hidden: "Moderator berkitdi", deleted: "Admin o'chirdi",
     price_drop: "Saqlangan e'lon arzonladi", search_match: "Saqlangan qidiruvga mos e'lon", follow_new: "Obuna bo'lgan sotuvchi e'lon joyladi", fav_sold: "Saqlangan e'lon sotildi", fav_rented: "Saqlangan e'lon ijaraga berildi", fav_closed: "Saqlangan e'lon yopildi",
     reel_live: "Reels lentaga chiqdi", reel_wait: "Reels tasdiqlandi, e'lon kutilmoqda", reel_rejected: "Reels rad etildi", term_soon: "Tugashiga 3 kun, sotuv", term_soon_rent: "Tugashiga 3 kun, ijara", term_soon_many: "Bir nechta e'lon tugayapti",
-    term_end: "Muddati tugadi", term_end_many: "Bir nechta e'lon muddati tugadi", report_done: "Shikoyat bo'yicha chora ko'rildi", report_dismissed: "Shikoyat asossiz chiqdi", unblocked: "Blokdan chiqarildi", weekly: "Haftalik statistika" };
+    term_end: "Muddati tugadi", term_end_many: "Bir nechta e'lon muddati tugadi", report_done: "Shikoyat bo'yicha chora ko'rildi", report_dismissed: "Shikoyat asossiz chiqdi", unblocked: "Blokdan chiqarildi", award_level: "Rieltor yangi unvon oldi", award_pin: "Rieltor yangi nishon oldi", weekly: "Haftalik statistika" };
   var MT = { elon: ["E'lon nomi", "“3 xonali kvartira”"], sabab: ["Sabab", "Rasm boshqa uyniki"], eski_narx: ["Eski narx", "$78 000"], yangi_narx: ["Yangi narx", "$72 000"], xizmat: ["Xizmat", "TOP · 7 kun"], korishlar: ["Ko'rishlar", "148"], qongiroqlar: ["Qo'ng'iroqlar", "12"],
     soni: ["Soni", "3"], kun: ["Kun", "3"], qidiruv: ["Qidiruv", "Yunusobod, 3 xona"], sotuvchi: ["Sotuvchi", "Jasur"], narx: ["Narx", "$78 000"], summa: ["Summa", "60 000"] };
   var MO = [["", "Hech narsa ochilmaydi"], ["promo", "Reklama"], ["plans", "Rieltor tariflari"], ["wallet", "Hamyon"], ["post", "E'lon joylash"], ["ads", "Mening e'lonlarim"], ["saved", "Saqlanganlar"]];
   var MA = { all: "Hamma", owner: "Mulk egalari", realtor: "Rieltorlar", buyer: "Xaridorlar" }, MD = null;
-  function mfill(t, key) { return String(t || "").replace(/\{(\w+)\}/g, function (m, k) { return k === "xizmat" && /_plan$/.test(key || "") ? "Rieltor Pro" : MT[k] ? MT[k][1] : m }) }
+  function mfill(t, key) { return String(t || "").replace(/\{(\w+)\}/g, function (m, k) { return k === "xizmat" && /_plan$/.test(key || "") ? "Rieltor Pro" : k === "xizmat" && key === "award_level" ? "Sapphire Kaleet" : k === "xizmat" && key === "award_pin" ? "20 ta bitim" : MT[k] ? MT[k][1] : m }) }
   function mpush(h, p, btn, key) {
     return '<div class="mpv"><img src="icon-180.png" alt=""><div><b>' + (esc(mfill(h, key)) || '<span class="mut">Sarlavha</span>') + "</b><p>" + (esc(mfill(p, key)) || '<span class="mut">Matn</span>') + "</p>" + (btn ? '<span class="mbt">' + esc(btn) + "</span>" : "") + "</div><small>hozir</small></div>";
   }
