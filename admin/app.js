@@ -773,8 +773,8 @@
     Promise.all([rpc("admin_products"), rpc("admin_groups"), rpc("admin_post").catch(function () { return null })]).then(function (a) {
       var list = a[0], gr = a[1] || {}; PSET = a[2];
       if (route().name !== "prices") return;
-      var by = {}; (list || []).forEach(function (x) { if (PSET && x.code === "slot") return; var g = x.grp === "other" ? "svc" : x.grp; (by[g] = by[g] || []).push(x) });
-      $("#prb").innerHTML = (PSET ? '<section class="card flush pgrp" id="pset"></section>' : "") + PGR3.filter(function (g) { return by[g[0]] }).map(function (g) {
+      var by = {}; (list || []).forEach(function (x) { if (PSET && x.code === "slot" || x.code === "reel") return; var g = x.grp === "other" ? "svc" : x.grp; (by[g] = by[g] || []).push(x) });
+      $("#prb").innerHTML = (PSET ? '<section class="card flush pgrp" id="pset"></section>' : "") + reelCard((list || []).find(function (x) { return x.code === "reel" })) + PGR3.filter(function (g) { return by[g[0]] }).map(function (g) {
         var on = gr[g[0]] !== false, n = by[g[0]].length;
         return '<section class="card flush pgrp' + (on ? "" : " off") + '"><div class="pgh"><span class="pgi">' + ic(g[3], 22) + '</span><div class="pgt"><h2>' + esc(g[1]) +
           (on ? ' <span class="b ok">Ilovada ko\'rinadi</span>' : ' <span class="b mut">Berkitilgan</span>') + '</h2><span class="mut">' + esc(g[2]) + " · " + n + ' ta mahsulot</span></div>' +
@@ -793,6 +793,12 @@
       }).join("") + '<p class="mut" style="font-size:13px;margin:12px 4px 0">Bo\'lim berkitilsa, undagi mahsulotlar ilovada ko\'rinmaydi va sotib olinmaydi; narx va chegirmalar saqlanib qoladi — bo\'limni qayta yoqsangiz, hammasi avvalgidek qaytadi. Allaqachon sotib olingan reklama va tariflar muddati tugaguncha ishlayveradi.</p>';
       PRODS = list || []; if (PSET) { PST = null; psDraw() }
     }).catch(showErr);
+  }
+  /* Bepul limitdan keyingi bitta Reels narxi (app_update_63) */
+  function reelCard(x) {
+    if (!x) return ""; var live = discLive(x.disc);
+    return '<section class="card flush pgrp"><div class="pgh"><span class="pgi">' + ic("reel", 22) + '</span><div class="pgt"><h2>Bitta Reels <span class="b ok">' + sumFmt(live ? discPrice(x.price, x.disc) : x.price) + '</span></h2><span class="mut">Bepul limitdan keyingi har bir Reels. Pullik joylangan e\'longa Reels bepul</span></div>' +
+      (ME && ME.role === "developer" ? '<button type="button" class="ib" aria-label="Bitta Reels narxini tahrirlash" data-pedit="reel">' + ic("edit", 18) + "</button>" : "") + "</div></section>";
   }
   /* E'lon joylash: bepul soni, narxi va qachondan (app_update_59) */
   var PSET = null, PST = null;
