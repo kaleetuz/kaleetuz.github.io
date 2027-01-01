@@ -797,7 +797,7 @@
   /* Bepul limitdan keyingi bitta Reels narxi (app_update_63) */
   function reelCard(x) {
     if (!x) return ""; var live = discLive(x.disc);
-    return '<section class="card flush pgrp"><div class="pgh"><span class="pgi">' + ic("reel", 22) + '</span><div class="pgt"><h2>Bitta Reels <span class="b ok">' + sumFmt(live ? discPrice(x.price, x.disc) : x.price) + '</span></h2><span class="mut">Bepul limitdan keyingi har bir Reels. Pullik joylangan e\'longa Reels bepul</span></div>' +
+    return '<section class="card flush pgrp"><div class="pgh"><span class="pgi">' + ic("reel", 22) + '</span><div class="pgt"><h2>Bitta Reels <span class="b ok">' + sumFmt(live ? discPrice(x.price, x.disc) : x.price) + '</span></h2><span class="mut">Bepul limitdan keyingi har bir Reels. Pullik joylangan yoki reklama to\'plami olingan e\'longa bepul</span></div>' +
       (ME && ME.role === "developer" ? '<button type="button" class="ib" aria-label="Bitta Reels narxini tahrirlash" data-pedit="reel">' + ic("edit", 18) + "</button>" : "") + "</div></section>";
   }
   /* E'lon joylash: bepul soni, narxi va qachondan (app_update_59) */
