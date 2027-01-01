@@ -769,11 +769,11 @@
     svc: "TOP, VIP, ko'tarish va qo'shimcha e'lonni sotib olib bo'lmaydi." };
   function pricesPage() {
     root.innerHTML = shell("prices", header("Narxlar", "Pullik xizmatlar: bo'limlar, narx, chegirma va ilovada ko'rinishi") + '<div id="prb"><div class="card empty">Yuklanmoqda…</div></div>');
-    Promise.all([rpc("admin_products"), rpc("admin_groups")]).then(function (a) {
-      var list = a[0], gr = a[1] || {};
+    Promise.all([rpc("admin_products"), rpc("admin_groups"), rpc("admin_post").catch(function () { return null })]).then(function (a) {
+      var list = a[0], gr = a[1] || {}; PSET = a[2];
       if (route().name !== "prices") return;
-      var by = {}; (list || []).forEach(function (x) { var g = x.grp === "other" ? "svc" : x.grp; (by[g] = by[g] || []).push(x) });
-      $("#prb").innerHTML = PGR3.filter(function (g) { return by[g[0]] }).map(function (g) {
+      var by = {}; (list || []).forEach(function (x) { if (PSET && x.code === "slot") return; var g = x.grp === "other" ? "svc" : x.grp; (by[g] = by[g] || []).push(x) });
+      $("#prb").innerHTML = (PSET ? '<section class="card flush pgrp" id="pset"></section>' : "") + PGR3.filter(function (g) { return by[g[0]] }).map(function (g) {
         var on = gr[g[0]] !== false, n = by[g[0]].length;
         return '<section class="card flush pgrp' + (on ? "" : " off") + '"><div class="pgh"><span class="pgi">' + ic(g[3], 22) + '</span><div class="pgt"><h2>' + esc(g[1]) +
           (on ? ' <span class="b ok">Ilovada ko\'rinadi</span>' : ' <span class="b mut">Berkitilgan</span>') + '</h2><span class="mut">' + esc(g[2]) + " · " + n + ' ta mahsulot</span></div>' +
@@ -790,9 +790,43 @@
               '<td class="nw" style="text-align:right"><button type="button" class="btn soft" data-pedit="' + esc(x.code) + '">' + ic("edit", 16) + "Tahrirlash</button></td></tr>";
           }).join("") + "</tbody></table></div></section>";
       }).join("") + '<p class="mut" style="font-size:13px;margin:12px 4px 0">Bo\'lim berkitilsa, undagi mahsulotlar ilovada ko\'rinmaydi va sotib olinmaydi; narx va chegirmalar saqlanib qoladi — bo\'limni qayta yoqsangiz, hammasi avvalgidek qaytadi. Allaqachon sotib olingan reklama va tariflar muddati tugaguncha ishlayveradi.</p>';
-      PRODS = list || [];
+      PRODS = list || []; if (PSET) { PST = null; psDraw() }
     }).catch(showErr);
   }
+  /* E'lon joylash: bepul soni, narxi va qachondan (app_update_59) */
+  var PSET = null, PST = null;
+  function psText(n, p) { return n ? "<b>Har kimga " + num(n) + " ta faol e'lon bepul,</b> keyingi har biri " + sumFmt(p) + "." : "<b>Har bir yangi e'lon " + sumFmt(p) + ".</b> Hozir faol turgan e'lonlarga tegilmaydi." }
+  function psDate(x) { var d = new Date(new Date(x).getTime() + 5 * 36e5); return pad(d.getUTCDate()) + "." + pad(d.getUTCMonth() + 1) + "." + d.getUTCFullYear() }
+  function psVal(x) { return +String(x).replace(/\D/g, "") }
+  function psDraw() {
+    var box = $("#pset"); if (!box) return; var c = PSET, dev = ME && ME.role === "developer", dis = dev ? "" : " disabled";
+    if (!PST) PST = { free: String(c.free), price: num(c.price), when: "now", from: "" };
+    var s = PST, d1 = new Date(Date.now() + 29 * 36e5).toISOString().slice(0, 10);
+    box.innerHTML = '<div class="pgh"><span class="pgi">' + ic("home", 22) + '</span><div class="pgt"><h2>E\'lon joylash <span class="b ' + (c.free ? "ok" : "warn") + '">' + (c.free ? num(c.free) + " ta bepul" : "To\'liq pullik") + '</span></h2><span class="mut">Bepul e\'lonlar soni va undan keyingi har bir e\'lon narxi</span></div></div>' +
+      (c.next ? '<div class="pgoff" style="align-items:center">' + ic("bell", 18) + '<span style="flex:1"><b>' + psDate(c.next.from) + " dan:</b> " + (c.next.free ? num(c.next.free) + " ta bepul" : "to\'liq pullik") + ", bitta e\'lon " + sumFmt(c.next.price) + "</span>" + (dev ? '<button type="button" class="btn" data-ps="cancel">Bekor qilish</button>' : "") + "</div>" : "") +
+      '<div class="psg"><div class="field"><span>Bepul faol e\'lonlar</span><div class="pstp"><button type="button" class="ib" data-ps="-" aria-label="Kamaytirish"' + dis + '>−</button><input data-pf="free" inputmode="numeric" maxlength="4" aria-label="Bepul faol e\'lonlar soni" value="' + esc(s.free) + '"' + dis + '><button type="button" class="ib" data-ps="+" aria-label="Ko\'paytirish"' + dis + '>+</button></div></div>' +
+      '<label class="field">Bitta e\'lon narxi, so\'m<input data-pf="price" inputmode="numeric" maxlength="11" value="' + esc(s.price) + '"' + dis + "></label>" +
+      '<div class="field"><span>Qachondan</span><div class="seg" role="group" aria-label="Qachondan">' + [["now", "Darhol"], ["date", "Sanadan"]].map(function (x) { return '<button type="button" data-ps="' + x[0] + '" class="' + (s.when === x[0] ? "on" : "") + '" aria-pressed="' + (s.when === x[0]) + '"' + dis + ">" + x[1] + "</button>" }).join("") + "</div>" +
+      (s.when === "date" ? '<input type="date" data-pf="from" aria-label="Boshlanish sanasi" min="' + d1 + '" value="' + esc(s.from) + '">' : "") + "</div></div>" +
+      '<div class="psf"><p><span id="pstx">' + psText(psVal(s.free), psVal(s.price)) + '</span><span class="mut">Reklama to\'plami olinsa, joylash bepul. Rieltor paketi va cheksiz hisoblar o\'zgarmaydi.</span></p>' + (dev ? '<button type="button" class="btn pri" data-ps="save">Saqlash</button>' : "") + "</div>";
+  }
+  function psErr(e) { var c = (e && (e.code + " " + (e.message || ""))) || ""; toast(/bad_date/.test(c) ? "Ertangi yoki undan keyingi sanani tanlang." : /bad_amount/.test(c) ? "Narx kamida 1 000 so'm bo'lishi kerak." : errText(e)) }
+  document.addEventListener("input", function (e) { var f = e.target.dataset && e.target.dataset.pf; if (!f || !PST) return; PST[f] = e.target.value; if (f !== "from") $("#pstx").innerHTML = psText(psVal(PST.free), psVal(PST.price)) });
+  document.addEventListener("change", function (e) { var f = e.target.dataset && e.target.dataset.pf; if (f === "price" && PST) { PST.price = psVal(PST.price) ? num(psVal(PST.price)) : ""; e.target.value = PST.price } });
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-ps]"); if (!b || !PST) return; var k = b.dataset.ps;
+    if (k === "+" || k === "-") { PST.free = String(Math.max(0, Math.min(1000, psVal(PST.free) + (k === "+" ? 1 : -1)))); return psDraw() }
+    if (k === "now" || k === "date") { PST.when = k; return psDraw() }
+    if (k === "cancel") return ask({ title: "Rejadagi o'zgarish bekor qilinsinmi?", text: "Hozirgi bepul son va narx o'zgarmay qoladi.", ok: "Bekor qilish" }).then(function (v) { if (v) rpc("admin_post_cancel").then(function (c) { PSET = c; PST = null; psDraw(); toast("Reja bekor qilindi") }).catch(psErr) });
+    var n = psVal(PST.free), p = psVal(PST.price), from = PST.when === "date" ? PST.from : "", day = from ? from.split("-").reverse().join(".") : "";
+    if (String(PST.free).trim() === "" || n > 1000) return toast("Bepul sonni 0 dan 1000 gacha yozing."); if (p < 1000) return toast("Narx kamida 1 000 so'm bo'lishi kerak."); if (PST.when === "date" && !from) return toast("Sanani tanlang.");
+    var when = from ? day + " dan boshlab" : "Hozirdan boshlab";
+    ask(n ? { title: "Saqlansinmi?", text: when + " har kimga " + num(n) + " ta faol e'lon bepul, keyingi har biri " + sumFmt(p) + " bo'ladi. Faol e'lonlar joyida qoladi.", ok: "Saqlash" }
+      : { title: "To'liq pullik davrga o'tilsinmi?", text: when + " har bir yangi e'lon " + sumFmt(p) + " bo'ladi. Faol e'lonlar joyida qoladi, ularning muddatini uzaytirish ham bepul.", word: "PULLIK", ok: "O'tkazish" }).then(function (v) {
+      if (!v) return; b.disabled = true;
+      rpc("admin_post_save", { p_free: n, p_price: p, p_from: from || null }).then(function (c) { PSET = c; PST = null; PRODS.forEach(function (x) { if (x.code === "slot") x.price = c.price }); psDraw(); toast(from ? "Saqlandi: " + day + " dan kuchga kiradi" : "Saqlandi") }).catch(function (x) { b.disabled = false; psErr(x) });
+    });
+  });
   document.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("[data-grp]"); if (!b) return;
     var g = PGR3.find(function (x) { return x[0] === b.dataset.grp }), on = b.classList.contains("on");
     ask(on ? { title: "«" + g[1] + "» berkitilsinmi?", text: GOFF[g[0]] + " Narxlar va chegirmalar saqlanib qoladi, allaqachon sotib olinganlar muddati tugaguncha ishlaydi. Foydalanuvchilar o'zgarishni ilovani keyingi ochishda ko'radi.", ok: "Berkitish" }

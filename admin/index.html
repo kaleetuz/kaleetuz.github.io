@@ -557,10 +557,17 @@ body:has(.lg2){background:var(--card)}
 .mpv{display:flex;gap:12px;align-items:flex-start;background:var(--page);border-radius:20px;padding:14px;min-height:76px}.mpv img{width:40px;height:40px;border-radius:10px;flex:none}.mpv>div{flex:1;min-width:0;overflow-wrap:anywhere}.mpv b{font-size:15px;font-weight:600}.mpv p{margin:2px 0 0;font-size:14px;line-height:1.35;color:var(--tx)}.mpv small{font-size:12px;color:var(--tx2)}.mpv .mbt{display:inline-flex;margin-top:10px;height:32px;align-items:center;padding:0 14px;border-radius:16px;background:var(--tx);color:var(--inv);font-size:13px;font-weight:600}
 .mts{display:flex;gap:8px;align-items:flex-end}.mts .field{flex:1;min-width:0}.mts input{width:100%;min-width:0;box-sizing:border-box}.mts .btn{flex:none}
 @media(max-width:700px){.msr{gap:10px;padding-right:16px}.msx{padding-left:16px}.msh2{padding:16px 16px 8px}}
+.psg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;padding:4px 20px 18px}
+.psg .field>input,.psg .seg,.pstp{min-height:52px;height:52px;box-sizing:border-box;border-radius:14px}
+.psg .field>input{border:0;font-size:17px;font-weight:600;width:100%}.psg .seg{display:flex}.psg .seg button{flex:1;font-size:15px;border-radius:11px}
+.pstp{display:flex;align-items:center;padding:0 4px;background:var(--page)}.pstp .ib{width:44px;height:44px;font-size:24px;font-weight:400}
+.pstp input{flex:1;min-width:0;min-height:44px;border:0;background:none;text-align:center;font-size:20px;font-weight:600;padding:0}
+.psf{display:flex;align-items:center;gap:20px;padding:16px 20px;border-top:1px solid var(--ln)}.psf p{flex:1;margin:0;font-size:14px;line-height:1.45}.psf .mut{display:block;margin-top:2px;font-size:13px}
+@media(max-width:820px){.psg{grid-template-columns:minmax(0,1fr);gap:16px}.psf{flex-wrap:wrap}.psf .btn{width:100%}}
 </style>
 </head>
 <body>
 <div id="root"><div class="loading">Yuklanmoqda…</div></div>
-<script src="app.js?v=20270101b"></script>
+<script src="app.js?v=20270101c"></script>
 </body>
 </html>

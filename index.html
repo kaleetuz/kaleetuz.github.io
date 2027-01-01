@@ -380,7 +380,7 @@ details p{padding-bottom:20px;font-size:16px;line-height:1.55;color:var(--tx2)}
 <section class="faq" id="faq">
 <h2 class="h2"><span class="d-only" data-i="faq_h">Ko'p beriladigan savollar</span><span class="m-only" data-i="n_faq">Savollar</span></h2>
 <div class="qs">
-<details><summary data-i="q1">E'lon joylash pullikmi?</summary><p data-i="a1">Har bir foydalanuvchiga 1 ta faol e'lon bepul. Qo'shimcha e'lonlar hamda ko'tarish, TOP va VIP xizmatlari pullik.</p></details>
+<details><summary data-i="q1">E'lon joylash pullikmi?</summary><p data-i="a1">Har bir foydalanuvchiga 3 ta faol e'lon bepul. Qo'shimcha e'lonlar hamda ko'tarish, TOP va VIP xizmatlari pullik.</p></details>
 <details><summary data-i="q2">E'lonim qachon chiqadi?</summary><p data-i="a2">Oddiy e'lonlar moderatsiyadan o'tgach chiqadi. Pullik xizmat ulangan e'lon darhol faollashadi.</p></details>
 <details><summary data-i="q3">Qanday to'lov usullari bor?</summary><p data-i="a3">Click, Payme yoki Kaleet hamyoni orqali. Hamyonni istalgan summaga to'ldirib, xizmatlar uchun to'laysiz.</p></details>
 <details><summary data-i="q4">Shubhali e'lonni ko'rsam nima qilaman?</summary><p data-i="a4">E'lon sahifasidagi «Shikoyat qilish» tugmasini bosing, sababini yozing va kerak bo'lsa skrinshot qo'shing.</p></details>
@@ -456,7 +456,7 @@ var RU = {
   sup_p:"Колл-центр поможет с размещением объявлений, оплатой, аккаунтом и жалобами.",
   call:"Колл-центр", mail:"Электронная почта", inapp:"В приложении", tg_sup:"Написать в Telegram", tg_ch:"Telegram-канал", inapp_v:"Меню → Помощь",
   faq_h:"Частые вопросы",
-  q1:"Размещение объявлений платное?", a1:"Каждому пользователю 1 активное объявление бесплатно. Дополнительные объявления, а также поднятие, TOP и VIP — платные.",
+  q1:"Размещение объявлений платное?", a1:"Каждому пользователю 3 активных объявления бесплатно. Дополнительные объявления, а также поднятие, TOP и VIP — платные.",
   q2:"Когда появится моё объявление?", a2:"Обычные объявления публикуются после модерации. Объявление с платной услугой активируется сразу.",
   q3:"Какие способы оплаты?", a3:"Click, Payme или кошелёк Kaleet. Пополните кошелёк на любую сумму и оплачивайте услуги.",
   q4:"Что делать, если объявление подозрительное?", a4:"Нажмите «Пожаловаться» на странице объявления, укажите причину и при необходимости приложите скриншот.",
@@ -491,6 +491,20 @@ var UZ = {soon:"Tez orada Google Play'da"};
   try { saved = new URLSearchParams(location.search).get("lang") || localStorage.getItem("kaleet.lang"); } catch(e){}
   if (!saved && /^ru\b/i.test(navigator.language || "")) saved = "ru";
   if (saved === "ru") setLang("ru");
+
+  /* Bepul e'lonlar soni va narxi admin paneldan olinadi (app_update_59) */
+  fetch("https://mbtswvehjtmcheocgosf.supabase.co/rest/v1/rpc/post_terms", { method: "POST", headers: { apikey: "sb_publishable_ZVv4y53suvbbAI7UXZdwTw_kkvlGnTm", "Content-Type": "application/json" }, body: "{}" })
+    .then(function(r){ return r.ok ? r.json() : null; }).then(function(t){
+      if (!t || typeof t.free !== "number" || !(t.price > 0)) return;
+      var n = t.free, p = String(t.price).replace(/\B(?=(\d{3})+$)/g, " "), m = n % 100 > 10 && n % 100 < 15 ? 0 : n % 10;
+      UZ.a1 = (n ? "Har bir foydalanuvchiga " + n + " ta faol e'lon bepul, keyingi har bir e'lon " : "Bitta e'lon joylash ") + p + " so'm. Ko'tarish, TOP va VIP xizmatlari ham pullik.";
+      RU.a1 = (n ? "Каждому пользователю " + n + (m === 1 ? " активное объявление" : m > 1 && m < 5 ? " активных объявления" : " активных объявлений") + " бесплатно, каждое следующее — " : "Размещение одного объявления — ") + p + " сум. Поднятие, TOP и VIP тоже платные.";
+      if (!n) {
+        UZ.s2p = UZ.s2p.replace(/\s*Birinchi[^.]*\.\s*$/, ""); RU.s2p = RU.s2p.replace(/\s*Первое активное[^.]*\.\s*$/, "");
+        UZ.dl_tm = RU.dl_tm = "Kalitimiz bir!"; UZ.dl_p = "iPhone va Android uchun."; RU.dl_p = "Для iPhone и Android.";
+      }
+      setLang(lang);
+    }).catch(function(){});
 
   // kompyuterda telefon ekran balandligiga sig'sin
   var pb = document.querySelector(".phone-box");
