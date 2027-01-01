@@ -641,13 +641,13 @@
 
 
   /* ---------- Xabarlar: matnlar va qo'lda yuborish (app_update_50, faqat dasturchi) ---------- */
-  var MG = [["Sotuv", "To'lov, reklama va tarifga undaydi", ["post_wait", "promo_top", "promo_wallet", "service_soon", "service_end", "service_soon_plan", "paid"]],
+  var MG = [["Sotuv", "To'lov, reklama va tarifga undaydi", ["promo_first", "post_wait", "promo_top", "promo_wallet", "service_soon", "service_end", "service_soon_plan", "paid"]],
     ["E'lon holati", "Moderatsiya natijasi", ["approved", "rejected", "rejected0", "hidden", "deleted"]],
     ["Xaridorga", "Saqlangan e'lon, qidiruv va obunalar", ["price_drop", "search_match", "follow_new", "fav_sold", "fav_rented", "fav_closed"]],
     ["Reels", "Video tekshiruvi", ["reel_live", "reel_wait", "reel_rejected"]],
     ["E'lon muddati", "Reklamasiz e'lon tugashi", ["term_soon", "term_soon_rent", "term_soon_many", "term_end", "term_end_many"]],
     ["Hisob", "Shikoyat, blok va statistika", ["report_done", "report_dismissed", "unblocked", "weekly"]]];
-  var MN = { post_wait: "To'lanmay qolgan tayyor e'lon, 1 soatdan keyin", promo_top: "E'lon tasdiqlangach ertasiga, reklamasi bo'lmasa", promo_wallet: "Hamyonda 3 kundan beri pul turibdi", service_soon: "Reklama 24 soat ichida tugaydi", service_end: "Reklama tugadi",
+  var MN = { promo_first: "2 kundan beri e'lon joylamagan ega va rieltorga", post_wait: "To'lanmay qolgan tayyor e'lon, 1 soatdan keyin", promo_top: "E'lon tasdiqlangach ertasiga, reklamasi bo'lmasa", promo_wallet: "Hamyonda 3 kundan beri pul turibdi", service_soon: "Reklama 24 soat ichida tugaydi", service_end: "Reklama tugadi",
     service_soon_plan: "Tarif tugashiga 3 kun qoldi", paid: "To'lov o'tdi", approved: "E'lon tasdiqlandi", rejected: "Rad etildi, sababi bor", rejected0: "Rad etildi, sababsiz", hidden: "Moderator berkitdi", deleted: "Admin o'chirdi",
     price_drop: "Saqlangan e'lon arzonladi", search_match: "Saqlangan qidiruvga mos e'lon", follow_new: "Obuna bo'lgan sotuvchi e'lon joyladi", fav_sold: "Saqlangan e'lon sotildi", fav_rented: "Saqlangan e'lon ijaraga berildi", fav_closed: "Saqlangan e'lon yopildi",
     reel_live: "Reels lentaga chiqdi", reel_wait: "Reels tasdiqlandi, e'lon kutilmoqda", reel_rejected: "Reels rad etildi", term_soon: "Tugashiga 3 kun, sotuv", term_soon_rent: "Tugashiga 3 kun, ijara", term_soon_many: "Bir nechta e'lon tugayapti",
@@ -676,7 +676,7 @@
     var by = {}; (MD.texts || []).forEach(function (t) { by[t.key] = t });
     $("#msb").innerHTML = MG.map(function (g) {
       return '<section class="card flush"><div class="msh2"><h2>' + esc(g[0]) + '</h2><span class="mut">' + esc(g[1]) + "</span></div>" + g[2].filter(function (k) { return by[k] }).map(function (k) {
-        var t = by[k], sw = k === "promo_top" || k === "promo_wallet", n = (MD.n30 || {})[k] || 0;
+        var t = by[k], sw = k === "promo_top" || k === "promo_wallet" || k === "promo_first", n = (MD.n30 || {})[k] || 0;
         return '<div class="msr' + (t.enabled ? "" : " off") + '"><button type="button" class="msx" data-medit="' + k + '"><small>' + esc(MN[k] || k) + (t.updated_at ? ' <span class="b acc">O\'zgartirilgan</span>' : "") + (t.enabled ? "" : ' <span class="b mut">O\'chiq</span>') + "</small><b>" + esc(mfill(t.uz_h, k)) + "</b><p>" + esc(mfill(t.uz_p, k)) + "</p></button>" +
           (n ? '<span class="msn" title="Oxirgi 30 kunda">' + num(n) + "<small>30 kunda</small></span>" : "") +
           (sw ? '<button type="button" class="sw' + (t.enabled ? " on" : "") + '" role="switch" aria-checked="' + !!t.enabled + '" aria-label="' + esc(MN[k]) + '" data-msw="' + k + '"><i></i></button>' : "") + "</div>" }).join("") + "</section>" }).join("") +
