@@ -120,6 +120,7 @@
     x: '<path d="M6 6l12 12M18 6 6 18"/>', arch: '<rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4"/>',
     phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>', more: '<path d="M4 6h16M4 12h16M4 18h16"/>',
     left: '<path d="m15 6-6 6 6 6"/>', right: '<path d="m9 6 6 6-6 6"/>',
+    save: '<path d="M6.5 4h11v16.2L12 15.6l-5.5 4.6z"/>',
     eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
     photo: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-8 8"/>',
     pin: '<path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/>',
@@ -331,23 +332,23 @@
   }
 
   /* ---------- 1. Statistika ---------- */
-  var PER = 14;
   function statsPage() {
     root.innerHTML = shell("stats", header("Statistika", "Yuklanmoqda…") + '<div class="loading">Ma\'lumotlar olinmoqda…</div>');
     var load = function () {
-      return Promise.all([rpc("admin_stats"), rpc("admin_daily", { p_days: PER }), rpc("admin_sold_stats").catch(function () { return null }),
-        rpc("admin_versions", { p_days: 30 }).catch(function () { return null }), rpc("app_min_ver").catch(function () { return undefined })]).then(function (r) {
+      return Promise.all([rpc("admin_stats"), rpc("admin_sold_stats").catch(function () { return null }),
+        rpc("admin_versions", { p_days: 30 }).catch(function () { return null }), rpc("app_min_ver").catch(function () { return undefined }), rpc("admin_activity", { p_days: ACTP }).catch(function () { return null })]).then(function (r) {
+        ACT = r[4];
         if (route().name !== "stats") return;
-        VMIN = r[4]; VROWS = (r[3] && r[3].rows) || [];
+        VMIN = r[3]; VROWS = (r[2] && r[2].rows) || [];
         setNavCounts(r[0]);
-        root.innerHTML = shell("stats", statsView(r[0], r[1], r[2], r[3]));
+        root.innerHTML = shell("stats", statsView(r[0], r[1], r[2]));
       });
     };
     load().catch(showErr);
     clearInterval(REFRESH);
     REFRESH = setInterval(function () { if (route().name === "stats" && !document.hidden && !$(".dlg")) load().catch(function () {}) }, 30000);
   }
-  function statsView(s, days, sold, vers) {
+  function statsView(s, sold, vers) {
     var on = s.online_registered + s.online_guests, d = new Date(s.now);
     var dn = ["Yakshanba", "Dushanba", "Seshanba", "Chorshanba", "Payshanba", "Juma", "Shanba"][d.getDay()];
     var ls = s.listings_by_status || {}, tracking = !!s.tracking_since;
@@ -375,6 +376,8 @@
       cell("Moderatsiya kutmoqda", num(ls.pending || 0), '<a class="sky" href="#/listings?s=pending">Ko\'rib chiqish →</a>') +
       cell("Yangi shikoyatlar", num(s.reports_new), '<a class="sky" href="#/reports">Ochish →</a>') + "</section>";
 
+    if (ACT) h += '<div id="act" class="actw">' + actView(ACT) + "</div>";
+
     /* Asosiy ko'rsatkichlar */
     var via = sold && sold.via_kaleet != null, vt = via ? (+sold.via_kaleet + +sold.via_other) : 0;
     h += '<h2 class="stl">Asosiy ko\'rsatkichlar</h2><div class="st3">' +
@@ -385,22 +388,6 @@
       (sold ? tbl("Natijalar", [["Sotildi", num(sold.sold), up(sold.sold_7d)], ["Ijaraga berildi", num(sold.rented), up(sold.rented_7d)]].concat(via ? [
         ["Kaleet orqali topildi", num(sold.via_kaleet), vt ? '<span class="stup">' + Math.round(100 * sold.via_kaleet / vt) + "%</span>" : null], ["Boshqa joydan", num(sold.via_other)]] : []))
         : '<section class="card stc"><h2>Natijalar</h2><p class="mut" style="margin:0;font-size:14px">Ma\'lumot hozircha yo\'q</p></section>') + "</div>";
-
-    /* Dinamika */
-    var mx = 1; days.forEach(function (x) { mx = Math.max(mx, x.users, x.listings) });
-    var every = days.length > 31 ? 7 : days.length > 14 ? 3 : 1, tu = 0, tl = 0;
-    days.forEach(function (x) { tu += x.users; tl += x.listings });
-    h += '<section class="card"><div class="ch"><div><h2>Dinamika</h2><span>' + num(tu) + " ta ro'yxatdan o'tish · " + num(tl) + " ta yangi e'lon</span></div>" +
-      '<div class="seg" role="group" aria-label="Davr">' + [7, 14, 30, 90].map(function (p) {
-        return '<button type="button" data-per="' + p + '" class="' + (PER === p ? "on" : "") + '" aria-pressed="' + (PER === p) + '">' + p + " kun</button>";
-      }).join("") + "</div></div>" +
-      '<div class="lg"><span><i style="background:var(--tx)"></i>Ro\'yxatdan o\'tganlar</span><span><i style="background:var(--ks)"></i>Yangi e\'lonlar</span></div>' +
-      '<div class="chart" role="img" aria-label="So\'nggi ' + days.length + ' kun dinamikasi">' + days.map(function (x) {
-        var t = x.day.slice(8, 10) + "." + x.day.slice(5, 7) + ": " + x.users + " ta ro'yxat, " + x.listings + " ta e'lon";
-        return '<div class="d" title="' + esc(t) + '"><span style="height:' + (x.users / mx * 100) + '%;background:var(--tx)"></span><span style="height:' + (x.listings / mx * 100) + '%;background:var(--ks)"></span></div>';
-      }).join("") + '</div><div class="xl" aria-hidden="true">' + days.map(function (x, i) {
-        return "<span>" + ((days.length - 1 - i) % every === 0 ? esc(x.day.slice(8, 10)) : "") + "</span>";
-      }).join("") + "</div></section>";
 
     /* Taqsimot */
     var plat = s.devices_by_platform || {}, pt = 0; Object.keys(plat).forEach(function (k) { pt += plat[k] });
@@ -415,6 +402,46 @@
       dist("Foydalanuvchi turlari", s.users_by_role, ROLE, s.users_total, '<p class="mut" style="margin:0;font-size:14px">Foydalanuvchilar hali yo\'q</p>') +
       dist("Platformalar", plat, PLAT, pt, noTrack) + dist("Interfeys tili", lang, LANGN, lt, noTrack) + "</div>" +
       '<div class="' + (vers ? "st3" : "st2") + '">' + dist("Mulk turlari", s.listings_by_category, {}, ct, noL) + cityT + (vers ? verCard(vers) : "") + "</div>";
+    return h;
+  }
+
+  /* ---------- Faollik: ko'rishlar, qo'ng'iroqlar va boshqa bosishlar (app_update_64) ---------- */
+  var ACT = null, ACTP = 30, ACTT = "view";
+  function actDraw() { var b = $("#act"); if (b && ACT) b.innerHTML = actView(ACT) }
+  function actLoad() {
+    var p = ACTP; actDraw();
+    rpc("admin_activity", { p_days: p }).then(function (a) { if (p === ACTP) { ACT = a; actDraw() } }).catch(function (e) { toast(errText(e)) });
+  }
+  function actDelta(n, p) {
+    if (!p) return "";
+    var d = Math.round((n - p) / p * 100);
+    return d ? '<span class="' + (d > 0 ? "stup" : "stdn") + '">' + (d > 0 ? "+" : "−") + Math.abs(d) + "%</span>" : '<span class="stsm">o\'zgarmadi</span>';
+  }
+  function actView(a) {
+    var k = function (x) { return a.now[x] || [0, 0] }, p = function (x) { return (a.prev[x] || [0])[0] }, t0 = a.since ? a.since.split("-").reverse().join(".") : "";
+    var big = function (l, icn, x, w) {
+      return '<div class="ack"><span class="stk">' + ic(icn, 16) + l + '</span><span class="stv">' + num(k(x)[0]) + "</span>" +
+        '<span class="sts">' + actDelta(k(x)[0], p(x)) + "<span" + (w ? ' title="Har bir bosish ' + t0 + ' dan sanaladi"' : "") + ">" + (w ? "jami " + num(k(x)[1]) + " marta " + w : "ta e'lon saqlandi") + "</span></span></div>";
+    };
+    var cr = k("view")[0] ? k("call")[0] / k("view")[0] * 100 : 0, cp = p("view") ? p("call") / p("view") * 100 : 0, df = cr - cp;
+    var h = '<div class="ach"><h2 class="stl">Faollik</h2><div class="seg" role="group" aria-label="Faollik davri">' + [[1, "Bugun"], [7, "7 kun"], [30, "30 kun"], [0, "Jami"]].map(function (x) {
+      return '<button type="button" data-actp="' + x[0] + '" class="' + (ACTP === x[0] ? "on" : "") + '" aria-pressed="' + (ACTP === x[0]) + '">' + x[1] + "</button>" }).join("") + "</div></div>";
+    h += '<section class="card sttd act4" aria-label="Faollik">' + big("Ko'rishlar", "eye", "view", "ochildi") + big("Qo'ng'iroqlar", "phone", "call", "bosildi") + big("Saqlashlar", "save", "save") +
+      '<div class="ack"><span class="stk">Ko\'rishdan qo\'ng\'iroqqa</span><span class="stv">' + String(cr.toFixed(1)).replace(".", ",") + '%</span><span class="sts">' +
+      (p("view") && Math.abs(df) >= .05 ? '<span class="' + (df > 0 ? "stup" : "stdn") + '">' + (df > 0 ? "+" : "−") + String(Math.abs(df).toFixed(1)).replace(".", ",") + "</span>" : "") + "<span>100 ta ko'rishdan " + Math.round(cr) + " tasi</span></span></div></section>";
+    var row = function (l, i, r) {
+      var im = kImgs({ images: [l.img] })[0];
+      return '<button type="button" class="acr" data-open="' + l.id + '">' + (i ? '<b class="aci">' + i + "</b>" : "") + (im ? '<img src="' + esc(im) + '" alt="" loading="lazy">' : '<span class="acp">' + ic("photo", 18) + "</span>") +
+        '<span class="act"><b>' + esc(l.title) + "</b><small>" + esc(l.price) + (l.deal === "rent" ? " / oy" : "") + (l.address ? " · " + esc(String(l.address).split(",")[0]) : "") + "</small></span>" + r + "</button>" };
+    var none = function (t) { return '<p class="mut" style="margin:0;padding:12px 0 4px;border-top:1px solid var(--ln);font-size:14px">' + t + "</p>" };
+    var o = ACTT;
+    h += '<div class="st2"><section class="card stc"><div class="ch"><h2>Eng faol e\'lonlar</h2><div class="seg sm" role="group" aria-label="Saralash">' + [["view", "Ko'rish"], ["call", "Qo'ng'iroq"]].map(function (x) {
+        return '<button type="button" data-actt="' + x[0] + '" class="' + (o === x[0] ? "on" : "") + '">' + x[1] + "</button>" }).join("") + "</div></div><div>" +
+      a.top[o].map(function (l, i) { return row(l, i + 1, '<span class="acn"><span>' + ic("eye", 15) + num(l.view) + "</span><span>" + ic("phone", 15) + num(l.call) + "</span></span>") }).join("") + (a.top[o].length ? "" : none("Bu davrda hali yo'q")) + "</div></section>" +
+      '<section class="card stc"><div class="ch"><div><h2>Ko\'rilyapti, lekin qo\'ng\'iroq yo\'q</h2><span>Joylangandan beri. Ko\'pincha narxi yoki rasmiga bog\'liq</span></div></div><div>' +
+      a.cold.map(function (l) { return row(l, 0, '<span class="acn"><span>' + ic("eye", 15) + num(l.view) + '</span><span class="z">' + ic("phone", 15) + "0</span></span>") }).join("") + (a.cold.length ? "" : none("Bunday e'lon yo'q: 15 va undan ko'p odam ko'rgan hamma e'longa qo'ng'iroq bo'lgan")) + "</div></section></div>";
+    var oth = [["Reels ko'rildi", "reel"], ["Reels yoqdi", "like"], ["Ulashildi", "share"], ["Rieltor sahifasi ochildi", "page"], ["Instagram bosildi", "ig"]];
+    h += '<section class="card stc"><h2>Boshqa bosishlar</h2><div class="aco">' + oth.map(function (x) { return "<div><span>" + x[0] + "</span><b>" + num(k(x[1])[0]) + "</b>" + (actDelta(k(x[1])[0], p(x[1])) || "") + "</div>" }).join("") + "</div></section>";
     return h;
   }
   /* Ilova versiyalari: so'nggi 30 kunda faol telefonlar (app_update_40) */
@@ -2289,13 +2316,14 @@
       });
       return;
     }
-    var t = e.target.closest("[data-act],[data-per],[data-uf],[data-pg],[data-ls],[data-mod],[data-rs],[data-rep],[data-rm],[data-rev],[data-del],[data-rper],[data-open],[data-dwx],[data-promo],[data-dmore],[data-role],[data-rxok],[data-ai]"); if (!t) return;
+    var t = e.target.closest("[data-act],[data-actp],[data-actt],[data-uf],[data-pg],[data-ls],[data-mod],[data-rs],[data-rep],[data-rm],[data-rev],[data-del],[data-rper],[data-open],[data-dwx],[data-promo],[data-dmore],[data-role],[data-rxok],[data-ai]"); if (!t) return;
     var d = t.dataset, uid = d.uid || root.dataset.user;
     if (d.act === "theme") { save(TK, theme() === "dark" ? "light" : "dark"); applyTheme(); $$('[data-act="theme"]').forEach(function (b) { b.innerHTML = ic(theme() === "dark" ? "sun" : "moon") }); return }
     if (d.act === "pw") { var i = t.previousElementSibling; i.type = i.type === "password" ? "text" : "password"; t.setAttribute("aria-label", i.type === "password" ? "Parolni ko'rsatish" : "Parolni yashirish"); return }
     if (d.act === "logout") { signOut(false); return }
     if (d.act === "reload") { reloadPage(t); return }
-    if (d.per) { PER = +d.per; statsPage(); return }
+    if (d.actp) { ACTP = +d.actp; actLoad(); return }
+    if (d.actt) { ACTT = d.actt; actDraw(); return }
     if (d.uf) { UQ.f = d.uf; UQ.page = 0; loadUsers(); return }
     if (d.rxok) { t.disabled = true; rpc("admin_rx_verify", { p_user: d.rxok, p_on: true }).then(function () { toast("✓ belgisi berildi"); rxReqLoad() }).catch(function (e) { t.disabled = false; showErr(e) }); return }
     if (d.pg) { var p = d.pg.split(":"); if (p[0] === "u") { UQ.page = Math.max(0, UQ.page + +p[1]); loadUsers() } else { LQ.page = Math.max(0, LQ.page + +p[1]); loadListings() } window.scrollTo(0, 0); return }
